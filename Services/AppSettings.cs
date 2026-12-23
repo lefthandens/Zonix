@@ -23,6 +23,9 @@ public sealed class AppSettings
     /// <summary>For example "Ctrl+Alt+M". Each profile has its own shortcut too.</summary>
     public string? MuteHotkey { get; set; }
 
+    /// <summary>Stops all SoundDeck sounds. May be a single F key, such as "F10".</summary>
+    public string? StopSoundsHotkey { get; set; }
+
     /// <summary>Which accent color each device has, so a zone keeps its color.</summary>
     public Dictionary<string, int> ZoneColors { get; set; } = [];
 
@@ -66,8 +69,10 @@ public sealed class AppSettings
 
         // Every shortcut must be usable, and used only once.
         var used = new HashSet<Hotkey>();
-        string? RepairHotkey(string? text) => Hotkey.Parse(text) is { } hotkey && used.Add(hotkey) ? hotkey.ToString() : null;
+        string? RepairHotkey(string? text, bool allowsSimple = false) =>
+            Hotkey.Parse(text, allowsSimple) is { } hotkey && used.Add(hotkey) ? hotkey.ToString() : null;
         MuteHotkey = RepairHotkey(MuteHotkey);
+        StopSoundsHotkey = RepairHotkey(StopSoundsHotkey, allowsSimple: true);
         foreach (var profile in Profiles)
             profile.Hotkey = RepairHotkey(profile.Hotkey);
 

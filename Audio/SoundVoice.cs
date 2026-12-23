@@ -13,6 +13,8 @@ internal sealed class SoundVoice(string soundId, ISampleProvider source, float v
 
     public string SoundId { get; } = soundId;
 
+    public ISampleProvider Source => source;
+
     public WaveFormat WaveFormat => source.WaveFormat;
 
     public float Volume { get => _volume; set => _volume = value; }

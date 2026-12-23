@@ -62,6 +62,12 @@
                 </Button.Template>
                 <StackPanel>
                     <Grid Height="48">
+                        <!-- Repeats, and its shortcut. -->
+                        <TextBlock Text="&#xE8EE;" FontFamily="{DynamicResource IconFont}" FontSize="12" Margin="0,-6,0,0"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Visibility="{Binding IsLooping, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding HotkeyText}" FontSize="12" Margin="0,-8,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
                         <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="34" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">

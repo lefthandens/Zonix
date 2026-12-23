@@ -5,11 +5,34 @@ using System.Windows.Interop;
 
 namespace Zonix.Hotkeys;
 
+/// <summary>A shortcut and what it does.</summary>
+/// <param name="Name">Shown when you try to use the same keys for something else.</param>
+public sealed record HotkeyAction(Hotkey Hotkey, string Name, Action Action);
+
+/// <summary>Global shortcuts for all parts of Zonix.</summary>
+public interface IHotkeyService
+{
+    /// <summary>Raised after the shortcuts were registered again, so <see cref="Taken"/> may be different.</summary>
+    event Action? Registered;
+
+    /// <summary>Combinations that Windows refused, because another program already has them.</summary>
+    IReadOnlySet<Hotkey> Taken { get; }
+
+    /// <summary>Turned on while you press a new combination, so the old ones don't react.</summary>
+    bool IsPaused { get; set; }
+
+    /// <summary>Replaces all shortcuts of one part of Zonix. The other parts keep theirs.</summary>
+    void Set(object owner, IReadOnlyList<HotkeyAction> hotkeys);
+
+    /// <summary>What another part of Zonix uses this combination for, or null.</summary>
+    string? FindUse(Hotkey hotkey, object exceptOwner);
+}
+
 /// <summary>
-/// Global shortcuts, using the normal Windows function for them. Zonix never watches your typing:
+/// Uses the normal Windows function for shortcuts. Zonix never watches your typing:
 /// Windows only tells it when one of these exact combinations is pressed.
 /// </summary>
-public sealed class HotkeyService : IDisposable
+public sealed class HotkeyService : IHotkeyService, IDisposable
 {
     private const int HotkeyMessage = 0x0312;
     private const uint NoRepeat = 0x4000;
@@ -17,7 +40,7 @@ public sealed class HotkeyService : IDisposable
 
     private readonly HwndSource _window;
     private readonly List<Action> _actions = [];
-    private IReadOnlyList<(Hotkey Hotkey, Action Action)> _wanted = [];
+    private readonly List<(object Owner, IReadOnlyList<HotkeyAction> Hotkeys)> _wanted = [];
     private bool _isPaused;
 
     public HotkeyService()
@@ -27,10 +50,10 @@ public sealed class HotkeyService : IDisposable
         _window.AddHook(OnMessage);
     }
 
-    /// <summary>Combinations that another program already has.</summary>
+    public event Action? Registered;
+
     public IReadOnlySet<Hotkey> Taken { get; private set; } = new HashSet<Hotkey>();
 
-    /// <summary>Turned on while you press a new combination, so the old ones don't react.</summary>
     public bool IsPaused
     {
         get => _isPaused;
@@ -44,12 +67,20 @@ public sealed class HotkeyService : IDisposable
         }
     }
 
-    /// <summary>Replaces all shortcuts.</summary>
-    public void Set(IReadOnlyList<(Hotkey Hotkey, Action Action)> hotkeys)
+    public void Set(object owner, IReadOnlyList<HotkeyAction> hotkeys)
     {
-        _wanted = hotkeys;
+        var index = _wanted.FindIndex(entry => entry.Owner == owner);
+        if (index < 0)
+            _wanted.Add((owner, hotkeys));
+        else
+            _wanted[index] = (owner, hotkeys);
         Register();
     }
+
+    public string? FindUse(Hotkey hotkey, object exceptOwner) => _wanted
+        .Where(entry => entry.Owner != exceptOwner)
+        .SelectMany(entry => entry.Hotkeys)
+        .FirstOrDefault(entry => entry.Hotkey == hotkey)?.Name;
 
     public void Dispose()
     {
@@ -64,7 +95,7 @@ public sealed class HotkeyService : IDisposable
             return;
 
         var taken = new HashSet<Hotkey>();
-        foreach (var (hotkey, action) in _wanted)
+        foreach (var (hotkey, _, action) in _wanted.SelectMany(entry => entry.Hotkeys))
         {
             if (Register(FirstId + _actions.Count, hotkey))
             {
@@ -78,6 +109,7 @@ public sealed class HotkeyService : IDisposable
         }
 
         Taken = taken;
+        Registered?.Invoke();
     }
 
     private void Unregister()

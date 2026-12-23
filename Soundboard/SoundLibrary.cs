@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows.Media.Imaging;
 using Zonix.Audio;
+using Zonix.Hotkeys;
+using Zonix.Profiles;
 
 namespace Zonix.Soundboard;
 
@@ -154,6 +156,25 @@ public sealed class SoundLibrary(SoundDeckStore store, string folder)
     {
         sound.Volume = Math.Clamp(volume, 0, 100);
         store.Save();
+    }
+
+    /// <param name="device">Null means the Windows default.</param>
+    public void SetDevice(Sound sound, RuleDevice? device)
+    {
+        sound.Device = device;
+        SaveAndNotify();
+    }
+
+    public void SetLooping(Sound sound, bool isLooping)
+    {
+        sound.IsLooping = isLooping;
+        SaveAndNotify();
+    }
+
+    public void SetHotkey(Sound sound, Hotkey? hotkey)
+    {
+        sound.Hotkey = hotkey?.ToString();
+        SaveAndNotify();
     }
 
     /// <summary>Removes a sound everywhere, with Zonix's copy of the file. The original stays.</summary>

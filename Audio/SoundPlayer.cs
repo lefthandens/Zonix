@@ -11,6 +11,12 @@ namespace Zonix.Audio;
 /// <param name="SoundId">Null when it is not about one sound.</param>
 public sealed record SoundFailure(string? SoundId, string Message);
 
+/// <summary>How to play a sound.</summary>
+/// <param name="Volume">0.0 to 1.0.</param>
+/// <param name="DeviceId">Null means the Windows default, also when that changes while the sound plays.</param>
+/// <param name="IsLooping">Start again at the end, until you stop it.</param>
+public sealed record PlayOptions(float Volume, string? DeviceId, bool IsLooping);
+
 /// <summary>Plays sound files. All methods return immediately; the real work happens on a background thread.</summary>
 public interface ISoundPlayer : IDisposable
 {
@@ -23,8 +29,7 @@ public interface ISoundPlayer : IDisposable
     void Start();
 
     /// <summary>Plays from the beginning. Other sounds go on; the same sound starts again.</summary>
-    /// <param name="volume">0.0 to 1.0.</param>
-    void Play(string soundId, string path, float volume);
+    void Play(string soundId, string path, PlayOptions options);
 
     void Stop(string soundId);
 
@@ -32,14 +37,17 @@ public interface ISoundPlayer : IDisposable
 
     /// <summary>Changes a sound that is playing.</summary>
     void SetVolume(string soundId, float volume);
+
+    /// <summary>Changes a sound that is playing. Without looping, it plays to its end and stops.</summary>
+    void SetLooping(string soundId, bool isLooping);
 }
 
 /// <summary>
-/// Mixes all playing sounds and sends them to the Windows default output. The output is open only while it is needed.
+/// Mixes the playing sounds of each output device and sends them there. An output is open only while it is needed.
 /// </summary>
 public sealed class SoundPlayer : ISoundPlayer
 {
-    /// <summary>Keep the output open for a moment, so the next sound starts at once.</summary>
+    /// <summary>Keep an output open for a moment, so the next sound starts at once.</summary>
     private static readonly TimeSpan CloseAfter = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan CheckInterval = TimeSpan.FromMilliseconds(500);
     private const int BufferMilliseconds = 60;
@@ -48,12 +56,8 @@ public sealed class SoundPlayer : ISoundPlayer
     private readonly Thread _thread;
     private readonly AutoResetEvent _wake = new(false);
     private readonly ConcurrentQueue<Action> _requests = new();
-    private readonly List<SoundVoice> _voices = [];
-    private readonly MixingSampleProvider _mixer =
-        new(WaveFormat.CreateIeeeFloatWaveFormat(SoundFile.SampleRate, 2)) { ReadFully = true };
+    private readonly List<Channel> _channels = [];
 
-    private Output? _output;
-    private DateTime _lastUsed;
     private IReadOnlySet<string> _playing = new HashSet<string>();
     private volatile bool _devicesChanged;
     private volatile bool _stopping;
@@ -72,17 +76,20 @@ public sealed class SoundPlayer : ISoundPlayer
 
     public void Start() => _thread.Start();
 
-    public void Play(string soundId, string path, float volume) => Request(() => PlayNow(soundId, path, volume));
+    public void Play(string soundId, string path, PlayOptions options) => Request(() => PlayNow(soundId, path, options));
 
-    public void Stop(string soundId) => Request(() => StopVoices(soundId));
+    public void Stop(string soundId) => Request(() => ForEachVoice(soundId, voice => voice.Stop()));
 
-    public void StopAll() => Request(() => _voices.ForEach(voice => voice.Stop()));
+    public void StopAll() => Request(() => ForEachVoice(null, voice => voice.Stop()));
 
-    public void SetVolume(string soundId, float volume) => Request(() =>
+    public void SetVolume(string soundId, float volume) =>
+        Request(() => ForEachVoice(soundId, voice => voice.Volume = Math.Clamp(volume, 0, 1)));
+
+    public void SetLooping(string soundId, bool isLooping) => Request(() => ForEachVoice(soundId, voice =>
     {
-        foreach (var voice in _voices.Where(voice => voice.SoundId == soundId))
-            voice.Volume = Math.Clamp(volume, 0, 1);
-    });
+        if (voice.Source is SoundFile file)
+            file.IsLooping = isLooping;
+    }));
 
     public void Dispose()
     {
@@ -117,26 +124,27 @@ public sealed class SoundPlayer : ISoundPlayer
             {
                 while (_requests.TryDequeue(out var request))
                     request();
-                CheckOutput();
+                CheckOutputs();
                 RemoveEnded();
             }
             catch (Exception ex)
             {
                 Trace.TraceError($"Sounds: {ex}");
-                GiveUp("Zonix can't play sounds right now. Try again in a moment.");
+                CloseEverything();
+                Failed?.Invoke(new SoundFailure(null, "Zonix can't play sounds right now. Try again in a moment."));
             }
 
             PublishPlaying();
             if (!_stopping)
-                _wake.WaitOne(_output is null ? Timeout.InfiniteTimeSpan : CheckInterval);
+                _wake.WaitOne(_channels.Count == 0 ? Timeout.InfiniteTimeSpan : CheckInterval);
         }
 
         CloseEverything();
     }
 
-    private void PlayNow(string soundId, string path, float volume)
+    private void PlayNow(string soundId, string path, PlayOptions options)
     {
-        StopVoices(soundId);
+        ForEachVoice(soundId, voice => voice.Stop());
 
         SoundFile file;
         try
@@ -146,50 +154,74 @@ public sealed class SoundPlayer : ISoundPlayer
         catch (Exception ex)
         {
             Trace.TraceWarning($"Could not open a sound: {ex}");
-            Failed?.Invoke(new SoundFailure(soundId, File.Exists(path) ? "can't be read. The file may be damaged." : "can't play, because its file is missing."));
+            Failed?.Invoke(new SoundFailure(
+                soundId, File.Exists(path) ? "can't be read. The file may be damaged." : "can't play, because its file is missing."));
             return;
         }
 
-        var voice = new SoundVoice(soundId, file, Math.Clamp(volume, 0, 1), () => _wake.Set());
+        file.IsLooping = options.IsLooping;
+        var voice = new SoundVoice(soundId, file, Math.Clamp(options.Volume, 0, 1), () => _wake.Set());
         try
         {
-            _output ??= OpenOutput();
+            FindChannel(options.DeviceId).Add(voice);
         }
         catch (Exception ex)
         {
             voice.Dispose();
-            Trace.TraceWarning($"Could not open the output for sounds: {ex}");
+            Trace.TraceWarning($"Could not open the output for a sound: {ex}");
             Failed?.Invoke(new SoundFailure(null, ExplainOutput(ex)));
-            return;
         }
-
-        _voices.Add(voice);
-        _mixer.AddMixerInput(voice);
     }
 
-    private void StopVoices(string soundId)
+    private Channel FindChannel(string? deviceId)
     {
-        foreach (var voice in _voices.Where(voice => voice.SoundId == soundId))
-            voice.Stop();
+        if (_channels.Find(channel => channel.DeviceId == deviceId) is { } open)
+            return open;
+
+        var added = new Channel(deviceId);
+        try
+        {
+            added.Output = OpenOutput(added);
+        }
+        catch (NoOutputException) when (deviceId is not null)
+        {
+            return FindChannel(null); // It was disconnected a moment ago.
+        }
+
+        _channels.Add(added);
+        return added;
+    }
+
+    /// <param name="soundId">Null means all sounds.</param>
+    private void ForEachVoice(string? soundId, Action<SoundVoice> action)
+    {
+        foreach (var voice in _channels.SelectMany(channel => channel.Voices).Where(voice => soundId is null || voice.SoundId == soundId))
+            action(voice);
     }
 
     private void RemoveEnded()
     {
-        foreach (var voice in _voices.Where(voice => voice.IsOver).ToList())
+        foreach (var channel in _channels)
         {
-            _voices.Remove(voice);
-            voice.Dispose();
-            if (voice.Problem is not { } problem)
-                continue;
+            foreach (var voice in channel.Voices.Where(voice => voice.IsOver).ToList())
+            {
+                channel.Voices.Remove(voice);
+                voice.Dispose();
+                if (voice.Problem is not { } problem)
+                    continue;
 
-            Trace.TraceWarning($"A sound stopped early: {problem}");
-            Failed?.Invoke(new SoundFailure(voice.SoundId, "stopped early. The file may be damaged."));
+                Trace.TraceWarning($"A sound stopped early: {problem}");
+                Failed?.Invoke(new SoundFailure(voice.SoundId, "stopped early. The file may be damaged."));
+            }
         }
     }
 
     private void PublishPlaying()
     {
-        var playing = _voices.Where(voice => voice is { IsStopping: false, IsOver: false }).Select(voice => voice.SoundId).ToHashSet();
+        var playing = _channels.SelectMany(channel => channel.Voices)
+            .Where(voice => voice is { IsStopping: false, IsOver: false })
+            .Select(voice => voice.SoundId)
+            .ToHashSet();
         if (playing.SetEquals(_playing))
             return;
 
@@ -197,45 +229,65 @@ public sealed class SoundPlayer : ISoundPlayer
         PlayingChanged?.Invoke(playing);
     }
 
-    // ---- The output ----
+    private void CloseEverything()
+    {
+        foreach (var channel in _channels)
+            channel.Dispose();
+        _channels.Clear();
+    }
 
-    private void CheckOutput()
+    // ---- Outputs ----
+
+    private void CheckOutputs()
     {
         var devicesChanged = _devicesChanged;
         _devicesChanged = false;
-        if (_output is null)
-            return;
 
-        if (_voices.Count > 0)
-            _lastUsed = DateTime.UtcNow;
-        else if (DateTime.UtcNow - _lastUsed > CloseAfter)
+        foreach (var channel in _channels.ToList())
         {
-            CloseOutput();
-            return;
-        }
+            if (channel.Voices.Count > 0)
+                channel.LastUsed = DateTime.UtcNow;
+            else if (DateTime.UtcNow - channel.LastUsed > CloseAfter)
+            {
+                Remove(channel);
+                continue;
+            }
 
-        // Follow the Windows default. The sounds go on where they were.
-        if (!_output.HasEnded && !(devicesChanged && FindDefaultId() != _output.DeviceId))
-            return;
+            // Sounds on the Windows default follow it to another device, and go on where they were.
+            var hasMoved = devicesChanged && channel.DeviceId is null && FindDefaultId() != channel.Output?.DeviceId;
+            if (channel.Output is { HasEnded: false } && !hasMoved)
+                continue;
 
-        CloseOutput();
-        if (_voices.Count == 0)
-            return;
+            channel.CloseOutput();
+            try
+            {
+                channel.Output = OpenOutput(channel);
+            }
+            catch (Exception ex)
+            {
+                // A sound you gave its own device, such as a headset, stops there. It must not suddenly come from your speakers.
+                Trace.TraceWarning($"Could not open an output for sounds again: {ex}");
+                var wasPlaying = channel.Voices.Count > 0;
+                Remove(channel);
+                if (wasPlaying)
+                {
+                    Failed?.Invoke(new SoundFailure(null, channel.DeviceId is not null && ex is NoOutputException
+                        ? "A device was disconnected, so the sounds on it stopped."
+                        : ExplainOutput(ex)));
+                }
+            }
+        }
+    }
 
-        try
-        {
-            _output = OpenOutput();
-        }
-        catch (Exception ex)
-        {
-            Trace.TraceWarning($"Could not switch the output for sounds: {ex}");
-            GiveUp(ExplainOutput(ex));
-        }
+    private void Remove(Channel channel)
+    {
+        channel.Dispose();
+        _channels.Remove(channel);
     }
 
     private static string ExplainOutput(Exception problem) => problem is NoOutputException
         ? "No speakers or headphones found. Connect one to play sounds."
-        : "Zonix can't use your speakers right now. Another app may be using them alone.";
+        : "Zonix can't use this output right now. Another app may be using it alone.";
 
     private string? FindDefaultId()
     {
@@ -245,47 +297,60 @@ public sealed class SoundPlayer : ISoundPlayer
         return devices.FirstOrDefault(device => device.IsDefault)?.Id;
     }
 
-    private Output OpenOutput()
+    private Output OpenOutput(Channel channel)
     {
         var devices = _finder.Find(DataFlow.Render);
-        var wanted = devices.FirstOrDefault(device => device.IsDefault);
+        var wanted = devices.FirstOrDefault(device => channel.DeviceId is null ? device.IsDefault : device.Id == channel.DeviceId);
         foreach (var other in devices.Where(device => device != wanted))
             other.Device.Dispose();
 
-        _lastUsed = DateTime.UtcNow;
-        return wanted is null ? throw new NoOutputException() : new Output(wanted, _mixer, () => _wake.Set());
+        return wanted is null ? throw new NoOutputException() : new Output(wanted, channel.Mixer, () => _wake.Set());
     }
 
-    private void CloseOutput()
+    private sealed class NoOutputException() : Exception("The output device is not connected.");
+
+    /// <summary>The sounds that play on one device, or on the Windows default for a null ID.</summary>
+    private sealed class Channel(string? deviceId) : IDisposable
     {
-        try
+        public string? DeviceId { get; } = deviceId;
+
+        public MixingSampleProvider Mixer { get; } =
+            new(WaveFormat.CreateIeeeFloatWaveFormat(SoundFile.SampleRate, 2)) { ReadFully = true };
+
+        public List<SoundVoice> Voices { get; } = [];
+
+        public Output? Output { get; set; }
+
+        public DateTime LastUsed { get; set; } = DateTime.UtcNow;
+
+        public void Add(SoundVoice voice)
         {
-            _output?.Dispose();
+            Voices.Add(voice);
+            Mixer.AddMixerInput(voice);
         }
-        catch (Exception ex)
+
+        public void CloseOutput()
         {
-            Trace.TraceWarning($"Sound cleanup: {ex.Message}"); // The device is probably gone already.
+            try
+            {
+                Output?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Sound cleanup: {ex.Message}"); // The device is probably gone already.
+            }
+
+            Output = null;
         }
 
-        _output = null;
+        public void Dispose()
+        {
+            CloseOutput(); // First, so nothing reads the files any more.
+            Mixer.RemoveAllMixerInputs();
+            foreach (var voice in Voices)
+                voice.Dispose();
+        }
     }
-
-    private void GiveUp(string message)
-    {
-        CloseEverything();
-        Failed?.Invoke(new SoundFailure(null, message));
-    }
-
-    private void CloseEverything()
-    {
-        CloseOutput(); // First, so nothing reads the files any more.
-        _mixer.RemoveAllMixerInputs();
-        foreach (var voice in _voices)
-            voice.Dispose();
-        _voices.Clear();
-    }
-
-    private sealed class NoOutputException() : Exception("There is no default output device.");
 
     private sealed class Output : IDisposable
     {
@@ -312,7 +377,7 @@ public sealed class SoundPlayer : ISoundPlayer
                 _player.PlaybackStopped += (_, e) =>
                 {
                     if (e.Exception is not null)
-                        Trace.TraceWarning($"The output for sounds stopped: {e.Exception.Message}");
+                        Trace.TraceWarning($"An output for sounds stopped: {e.Exception.Message}");
                     _hasEnded = true;
                     ended();
                 };

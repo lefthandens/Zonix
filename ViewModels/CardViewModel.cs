@@ -9,6 +9,9 @@ public sealed record DeviceOption(string? Id, string Name)
 {
     public static readonly DeviceOption SystemDefault = new(null, "System Default");
 
+    /// <summary>The same for MicZone and SoundDeck, where Zonix itself follows the default.</summary>
+    public static readonly DeviceOption WindowsDefault = new(null, "Windows default");
+
     /// <summary>Screen readers read this text.</summary>
     public override string ToString() => Name;
 }

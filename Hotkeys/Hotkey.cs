@@ -9,25 +9,41 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
     private static readonly Dictionary<Key, string> KeyNames = GetKeyNames();
 
     /// <summary>What is wrong with this combination, or null when it can be used.</summary>
-    public string? Problem
-    {
-        get
-        {
-            if (!KeyNames.ContainsKey(Key))
-                return "Use a letter, a number, an arrow or an F key.";
-            if (Modifiers.HasFlag(ModifierKeys.Windows))
-                return "Windows keeps shortcuts with the Windows key for itself.";
+    public string? Problem => GetProblem(allowsSimple: false);
 
-            // Shortcuts work in every program, so simple ones like Ctrl+C would break copying everywhere.
-            var count = new[] { ModifierKeys.Control, ModifierKeys.Alt, ModifierKeys.Shift }.Count(m => Modifiers.HasFlag(m));
-            return count >= 2 || Key is >= Key.F13 and <= Key.F24
-                ? null
-                : "Hold two of Ctrl, Alt and Shift, for example Ctrl+Alt+1.";
-        }
+    /// <summary>Shown next to a simple shortcut, because it takes the key away from every other program. Otherwise null.</summary>
+    public string? Warning => IsSimple ? $"While Zonix runs, {this} only does this. It stops working in games and other apps." : null;
+
+    /// <summary>True for combinations that games and other programs often use themselves, such as F6.</summary>
+    private bool IsSimple =>
+        new[] { ModifierKeys.Control, ModifierKeys.Alt, ModifierKeys.Shift }.Count(m => Modifiers.HasFlag(m)) < 2
+        && Key is not (>= Key.F13 and <= Key.F24);
+
+    /// <param name="allowsSimple">True for sounds, which may use an F key without holding two other keys.</param>
+    public string? GetProblem(bool allowsSimple)
+    {
+        if (!KeyNames.ContainsKey(Key))
+            return "Use a letter, a number, an arrow or an F key.";
+        if (Modifiers.HasFlag(ModifierKeys.Windows))
+            return "Windows keeps shortcuts with the Windows key for itself.";
+        if (!IsSimple)
+            return null;
+
+        // Shortcuts work in every program, so simple ones like Ctrl+C would break copying everywhere.
+        if (!allowsSimple)
+            return "Hold two of Ctrl, Alt and Shift, for example Ctrl+Alt+1.";
+        if (Key is < Key.F1 or > Key.F24)
+            return "Use an F key, or hold two of Ctrl, Alt and Shift, for example Ctrl+Alt+1.";
+        return this switch
+        {
+            { Key: Key.F12, Modifiers: ModifierKeys.None } => "Windows keeps F12 for itself. Choose another F key.",
+            { Key: Key.F4, Modifiers: ModifierKeys.Alt } => "Alt+F4 closes windows. Choose another shortcut.",
+            _ => null,
+        };
     }
 
     /// <summary>Reads text such as "Ctrl+Alt+1". Returns null when it is not a usable combination.</summary>
-    public static Hotkey? Parse(string? text)
+    public static Hotkey? Parse(string? text, bool allowsSimple = false)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
@@ -47,7 +63,7 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
 
         var key = KeyNames.FirstOrDefault(entry => entry.Value.Equals(parts[^1], StringComparison.OrdinalIgnoreCase)).Key;
         var hotkey = new Hotkey(modifiers, key);
-        return hotkey.Problem is null ? hotkey : null;
+        return hotkey.GetProblem(allowsSimple) is null ? hotkey : null;
     }
 
     public override string ToString()

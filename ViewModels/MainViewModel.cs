@@ -49,8 +49,8 @@ public sealed partial class MainViewModel : ObservableObject
         Profiles = new ProfilesViewModel(_profiles);
         Chrome = new ChromeViewModel(browser, dispatcher);
         MicZone = new MicZoneViewModel(microphones, settings, dispatcher);
-        SoundDeck = new SoundDeckViewModel(sounds, player, new FilePicker(), dispatcher);
-        Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute);
+        SoundDeck = new SoundDeckViewModel(sounds, player, new FilePicker(), hotkeys, dispatcher);
+        Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute, player.StopAll);
         _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
         {
             _tabs = tabs;
@@ -180,6 +180,7 @@ public sealed partial class MainViewModel : ObservableObject
         var devices = new DeviceChoices(
             snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName)).ToList(),
             snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
+        SoundDeck.SetDevices(devices.Devices);
         Zones.SyncWith(
             snapshot.Zones,
             vm => vm.DeviceId,

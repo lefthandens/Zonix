@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Zonix.Controls;
 using Zonix.ViewModels;
 
 namespace Zonix.Views;
@@ -51,6 +52,13 @@ public partial class SoundDeckPage : UserControl
 
         Deck?.CloseEditorCommand.Execute(null);
         e.Handled = true;
+    }
+
+    /// <summary>While you press a new shortcut, the old ones must not react.</summary>
+    private void OnFocusChanged(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (Deck is { } deck)
+            deck.IsRecording = Keyboard.FocusedElement is HotkeyBox;
     }
 
     /// <summary>Enter saves the name without leaving the box.</summary>

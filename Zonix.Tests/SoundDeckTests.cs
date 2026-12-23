@@ -3,7 +3,10 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using NAudio.Wave;
+using System.Windows.Input;
 using Zonix.Audio;
+using Zonix.Hotkeys;
+using Zonix.Profiles;
 using Zonix.Services;
 using Zonix.Soundboard;
 using Zonix.ViewModels;
@@ -89,13 +92,14 @@ public sealed class SoundDeckTests : IDisposable
     private readonly SoundLibrary _library;
     private readonly FakePlayer _player = new();
     private readonly FakePicker _picker = new();
+    private readonly FakeHotkeys _hotkeys = new();
     private readonly SoundDeckViewModel _deck;
 
     public SoundDeckTests()
     {
         _store = new SoundDeckStore(_folder.FullName);
         _library = new SoundLibrary(_store, Path.Combine(_folder.FullName, "Sounds"));
-        _deck = new SoundDeckViewModel(_library, _player, _picker, Dispatcher.CurrentDispatcher);
+        _deck = new SoundDeckViewModel(_library, _player, _picker, _hotkeys, Dispatcher.CurrentDispatcher);
     }
 
     public void Dispose()
@@ -294,6 +298,98 @@ public sealed class SoundDeckTests : IDisposable
     }
 
     [Fact]
+    public void A_looping_file_goes_on_without_a_gap()
+    {
+        using var sound = SoundFile.Open(MakeWave("a.wav", 48000, 2, 0.1));
+        sound.IsLooping = true;
+        var buffer = new float[48000]; // Five times as long as the file.
+        Assert.Equal(buffer.Length, sound.Read(buffer, 0, buffer.Length));
+        Assert.All(buffer, sample => Assert.Equal(0.25f, sample, 0.001f));
+
+        sound.IsLooping = false;
+        Assert.InRange(sound.Read(buffer, 0, buffer.Length), 0, 9600);
+        Assert.Equal(0, sound.Read(buffer, 0, buffer.Length));
+    }
+
+    [Fact]
+    public async Task A_sound_plays_on_its_own_device_while_that_is_connected()
+    {
+        await Import("a.wav");
+        var tile = _deck.Tiles[0];
+        _deck.SetDevices([new("s", "Speakers"), new("h", "Headset")]);
+        tile.SelectedDevice = tile.DeviceOptions.Single(option => option.Id == "h");
+        Assert.Equal(new RuleDevice("h", "Headset"), tile.Sound.Device);
+        tile.PlayCommand.Execute(null);
+
+        _deck.SetDevices([new("s", "Speakers")]);
+        Assert.Contains("Headset isn't connected", tile.WaitingText);
+        Assert.Equal("h", tile.SelectedDevice?.Id);
+        tile.PlayCommand.Execute(null);
+
+        _deck.SetDevices([new("s", "Speakers"), new("new", "Headset")]); // Windows gave it another ID.
+        Assert.Null(tile.WaitingText);
+        tile.PlayCommand.Execute(null);
+        Assert.Equal(["play a 100 on h", "play a 100", "play a 100 on new"], _player.Take(_library));
+    }
+
+    [Fact]
+    public async Task Playing_a_repeating_sound_again_stops_it()
+    {
+        await Import("a.wav");
+        var tile = _deck.Tiles[0];
+        tile.IsLooping = true;
+        tile.PlayCommand.Execute(null);
+        _deck.ShowPlaying(new HashSet<string> { tile.Sound.Id });
+        tile.PlayCommand.Execute(null);
+        Assert.Equal(["loop a True", "play a 100 looping", "stop a"], _player.Take(_library));
+    }
+
+    [Fact]
+    public async Task Shortcuts_play_sounds_from_every_collection()
+    {
+        await Import("a.wav");
+        _deck.Tiles[0].PressHotkeyCommand.Execute(new Hotkey(ModifierKeys.None, Key.F6));
+        Assert.Equal("F6", _deck.Tiles[0].HotkeyText);
+        Assert.Contains("F6", _deck.Tiles[0].HotkeyWarning);
+
+        _deck.NewCollectionCommand.Execute(null);
+        Assert.Empty(_deck.Tiles);
+        _hotkeys.Press(new Hotkey(ModifierKeys.None, Key.F6));
+        Assert.Equal(["play a 100"], _player.Take(_library));
+    }
+
+    [Fact]
+    public async Task A_shortcut_can_be_used_only_once()
+    {
+        await Import("a.wav", "b.wav");
+        var f6 = new Hotkey(ModifierKeys.None, Key.F6);
+        var f10 = new Hotkey(ModifierKeys.None, Key.F10);
+        _hotkeys.Set("settings", [new HotkeyAction(f10, "Stop all SoundDeck sounds", () => { })]);
+        _deck.Tiles[0].PressHotkeyCommand.Execute(f6);
+
+        _deck.Tiles[1].PressHotkeyCommand.Execute(f6);
+        Assert.Equal("F6 is already used for a.", _deck.Tiles[1].HotkeyProblem);
+        _deck.Tiles[1].PressHotkeyCommand.Execute(f10);
+        Assert.Equal("F10 is already used for Stop all SoundDeck sounds.", _deck.Tiles[1].HotkeyProblem);
+        Assert.Null(_deck.Tiles[1].Hotkey);
+
+        _deck.Tiles[0].PressHotkeyCommand.Execute(null); // Delete frees it.
+        _deck.Tiles[1].PressHotkeyCommand.Execute(f6);
+        Assert.Equal(f6, _deck.Tiles[1].Hotkey);
+        Assert.Null(_deck.Tiles[1].HotkeyProblem);
+    }
+
+    [Fact]
+    public async Task A_shortcut_of_another_program_is_shown()
+    {
+        await Import("a.wav");
+        var f6 = new Hotkey(ModifierKeys.None, Key.F6);
+        _hotkeys.Refused.Add(f6);
+        _deck.Tiles[0].PressHotkeyCommand.Execute(f6);
+        Assert.StartsWith("Another program uses this", _deck.Tiles[0].HotkeyProblem);
+    }
+
+    [Fact]
     public void A_file_edited_by_hand_is_repaired_and_can_never_point_outside_the_folder()
     {
         using var folder = new TempFolder();
@@ -308,6 +404,30 @@ public sealed class SoundDeckTests : IDisposable
         Assert.Equal((100, "Custom", null), (sound.Volume, sound.Category, sound.Picture));
         Assert.Equal(["1"], Assert.Single(store.Current.Collections).SoundIds);
         Assert.Null(store.Current.ActiveCollection);
+    }
+
+    private sealed class FakeHotkeys : IHotkeyService
+    {
+        private readonly Dictionary<object, IReadOnlyList<HotkeyAction>> _wanted = [];
+
+        public event Action? Registered;
+
+        public HashSet<Hotkey> Refused { get; } = [];
+        public IReadOnlySet<Hotkey> Taken => Refused;
+        public bool IsPaused { get; set; }
+
+        public void Set(object owner, IReadOnlyList<HotkeyAction> hotkeys)
+        {
+            _wanted[owner] = hotkeys;
+            Registered?.Invoke();
+        }
+
+        public string? FindUse(Hotkey hotkey, object exceptOwner) => _wanted
+            .Where(entry => entry.Key != exceptOwner)
+            .SelectMany(entry => entry.Value)
+            .FirstOrDefault(entry => entry.Hotkey == hotkey)?.Name;
+
+        public void Press(Hotkey hotkey) => _wanted.Values.SelectMany(list => list).Single(entry => entry.Hotkey == hotkey).Action();
     }
 
     private sealed class FakePicker : IFilePicker
@@ -328,7 +448,9 @@ public sealed class SoundDeckTests : IDisposable
 #pragma warning restore CS0067
 
         public void Start() { }
-        public void Play(string soundId, string path, float volume) => _requests.Add(("play", soundId, $" {volume * 100:0}"));
+        public void Play(string soundId, string path, PlayOptions options) => _requests.Add(("play", soundId,
+            $" {options.Volume * 100:0}{(options.DeviceId is null ? "" : " on " + options.DeviceId)}{(options.IsLooping ? " looping" : "")}"));
+        public void SetLooping(string soundId, bool isLooping) => _requests.Add(("loop", soundId, $" {isLooping}"));
         public void Stop(string soundId) => _requests.Add(("stop", soundId, ""));
         public void StopAll() => _requests.Add(("stop all", "", ""));
         public void SetVolume(string soundId, float volume) => _requests.Add(("volume", soundId, $" {volume * 100:0}"));

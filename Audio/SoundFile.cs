@@ -13,13 +13,15 @@ public sealed class SoundFile : ISampleProvider, IDisposable
     public const int SampleRate = 48000;
 
     private readonly IDisposable _reader;
+    private readonly LoopingSamples _loop;
     private readonly ISampleProvider _samples;
 
-    private SoundFile(IDisposable reader, ISampleProvider samples, TimeSpan duration)
+    private SoundFile(IDisposable reader, ISampleProvider samples, Action rewind, TimeSpan duration)
     {
         _reader = reader;
+        _loop = new LoopingSamples(samples, rewind);
         Duration = duration;
-        ISampleProvider stereo = samples.WaveFormat.Channels == 2 ? samples : new StereoSamples(samples);
+        ISampleProvider stereo = samples.WaveFormat.Channels == 2 ? _loop : new StereoSamples(_loop);
         _samples = stereo.WaveFormat.SampleRate == SampleRate ? stereo : new WdlResamplingSampleProvider(stereo, SampleRate);
     }
 
@@ -31,6 +33,9 @@ public sealed class SoundFile : ISampleProvider, IDisposable
 
     public TimeSpan Duration { get; }
 
+    /// <summary>Goes back to the start at the end of the file. Can be changed while it plays.</summary>
+    public bool IsLooping { get => _loop.IsLooping; set => _loop.IsLooping = value; }
+
     public WaveFormat WaveFormat => _samples.WaveFormat;
 
     /// <summary>Windows reads MP3, WAV and FLAC. It can't always read OGG, so NVorbis does that.</summary>
@@ -39,13 +44,13 @@ public sealed class SoundFile : ISampleProvider, IDisposable
         if (Path.GetExtension(path).Equals(".ogg", StringComparison.OrdinalIgnoreCase))
         {
             var vorbis = new VorbisReader(path);
-            return new SoundFile(vorbis, new VorbisSamples(vorbis), vorbis.TotalTime);
+            return new SoundFile(vorbis, new VorbisSamples(vorbis), () => vorbis.SamplePosition = 0, vorbis.TotalTime);
         }
 
         var reader = new MediaFoundationReader(path, new() { RequestFloatOutput = true });
         try
         {
-            return new SoundFile(reader, reader.ToSampleProvider(), reader.TotalTime);
+            return new SoundFile(reader, reader.ToSampleProvider(), () => reader.Position = 0, reader.TotalTime);
         }
         catch
         {
@@ -70,6 +75,31 @@ public sealed class SoundFile : ISampleProvider, IDisposable
     }
 
     public void Dispose() => _reader.Dispose();
+
+    /// <summary>Joins the end to the start before anything else happens, so there is no gap.</summary>
+    internal sealed class LoopingSamples(ISampleProvider source, Action rewind) : ISampleProvider
+    {
+        private volatile bool _isLooping;
+        private bool _hasSound;
+
+        public WaveFormat WaveFormat => source.WaveFormat;
+
+        public bool IsLooping { get => _isLooping; set => _isLooping = value; }
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            var read = source.Read(buffer, offset, count);
+            if (read == 0 && _isLooping && _hasSound)
+            {
+                _hasSound = false; // An empty file must not go round forever.
+                rewind();
+                read = source.Read(buffer, offset, count);
+            }
+
+            _hasSound |= read > 0;
+            return read;
+        }
+    }
 
     private sealed class VorbisSamples(VorbisReader reader) : ISampleProvider
     {

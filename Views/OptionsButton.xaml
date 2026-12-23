@@ -36,6 +36,7 @@
                                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                         </DockPanel>
                                         <TextBlock Text="{Binding Problem}" Style="{StaticResource Problem}" />
+                                        <TextBlock Text="{Binding Warning, TargetNullValue=''}" Style="{StaticResource Problem}" />
                                     </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

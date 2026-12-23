@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Zonix.Controls"
              xmlns:views="clr-namespace:Zonix.Views"
              xmlns:vm="clr-namespace:Zonix.ViewModels"
              mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SoundDeckViewModel}" d:DesignWidth="900"
@@ -80,7 +81,8 @@
         <Border x:Name="Editor" DockPanel.Dock="Right" Width="300" CornerRadius="10" BorderThickness="1"
                 Background="{DynamicResource ZoneBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
                 Visibility="{Binding IsEditorOpen, Converter={StaticResource BoolToVisibility}}"
-                IsVisibleChanged="OnEditorVisibleChanged" KeyDown="OnEditorKeyDown">
+                IsVisibleChanged="OnEditorVisibleChanged" KeyDown="OnEditorKeyDown"
+                GotKeyboardFocus="OnFocusChanged" LostKeyboardFocus="OnFocusChanged">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
                 <Grid Margin="16,14">
                     <!-- One sound -->
@@ -100,6 +102,25 @@
                                     <TextBlock Text="Name" Style="{StaticResource FieldName}" />
                                     <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" MaxLength="40" AutomationProperties.Name="Name"
                                              KeyDown="OnNameKeyDown" />
+
+                                    <TextBlock Text="Shortcut" Style="{StaticResource FieldName}" />
+                                    <controls:HotkeyBox Hotkey="{Binding Hotkey, Mode=OneWay}" PressedCommand="{Binding PressHotkeyCommand}"
+                                                        ToolTip="Click here and press the keys, for example F6 or Ctrl+Alt+1. Press Delete to remove it."
+                                                        AutomationProperties.Name="Shortcut" />
+                                    <TextBlock Text="{Binding HotkeyProblem, TargetNullValue=''}" Style="{StaticResource Problem}" />
+                                    <TextBlock Text="{Binding HotkeyWarning, TargetNullValue=''}" Style="{StaticResource Problem}" />
+
+                                    <TextBlock Text="Plays on" Style="{StaticResource FieldName}" />
+                                    <ComboBox ItemsSource="{Binding DeviceOptions}" SelectedItem="{Binding SelectedDevice}"
+                                              ToolTip="{Binding SelectedDevice.Name}" AutomationProperties.Name="Plays on">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <TextBlock Text="{Binding WaitingText, TargetNullValue=''}" Style="{StaticResource Problem}" />
+                                    <CheckBox Content="Repeat until I stop it" IsChecked="{Binding IsLooping}" Margin="0,14,0,0" />
 
                                     <TextBlock Text="Category" Style="{StaticResource FieldName}" />
                                     <ComboBox ItemsSource="{Binding Categories, Mode=OneTime}" SelectedItem="{Binding Category}"

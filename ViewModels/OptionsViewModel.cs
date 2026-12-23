@@ -10,14 +10,16 @@ using Zonix.Services;
 namespace Zonix.ViewModels;
 
 /// <summary>One shortcut in the settings panel.</summary>
-/// <param name="owner">The profile it switches to, or null for "mute all".</param>
-public sealed partial class HotkeyViewModel(OptionsViewModel options, Profile? owner) : ObservableObject
+/// <param name="owner">The profile it switches to, null for "mute all", or <see cref="OptionsViewModel.StopSounds"/>.</param>
+public sealed partial class HotkeyViewModel(OptionsViewModel options, object? owner) : ObservableObject
 {
-    public Profile? Owner { get; } = owner;
+    public object? Owner { get; } = owner;
 
-    public string Name => Owner?.Name ?? "Mute all sound";
+    public string Name => OptionsViewModel.GetName(Owner);
 
     public Hotkey? Hotkey => options.GetHotkey(Owner);
+
+    public string? Warning => Hotkey?.Warning;
 
     [ObservableProperty]
     public partial string? Problem { get; set; }
@@ -29,27 +31,34 @@ public sealed partial class HotkeyViewModel(OptionsViewModel options, Profile? o
     {
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Hotkey));
+        OnPropertyChanged(nameof(Warning));
     }
 }
 
 /// <summary>The settings panel.</summary>
 public sealed partial class OptionsViewModel : ObservableObject
 {
+    /// <summary>Stands for the shortcut that stops all SoundDeck sounds.</summary>
+    public static readonly object StopSounds = new();
+
     private readonly SettingsStore _settings;
     private readonly ProfileService _profiles;
-    private readonly HotkeyService _hotkeys;
+    private readonly IHotkeyService _hotkeys;
     private readonly StartupService _startup;
     private readonly Action _toggleMute;
-    private List<(Profile? Owner, string Name, Hotkey? Hotkey)> _applied = [];
+    private readonly Action _stopSounds;
+    private List<(object? Owner, string Name, Hotkey? Hotkey)> _applied = [];
 
     public OptionsViewModel(
-        SettingsStore settings, ProfileService profiles, HotkeyService hotkeys, StartupService startup, Action toggleMute)
+        SettingsStore settings, ProfileService profiles, IHotkeyService hotkeys, StartupService startup, Action toggleMute,
+        Action stopSounds)
     {
         _settings = settings;
         _profiles = profiles;
         _hotkeys = hotkeys;
         _startup = startup;
         _toggleMute = toggleMute;
+        _stopSounds = stopSounds;
         _profiles.Changed += ApplyHotkeys;
         ApplyHotkeys();
     }
@@ -142,17 +151,28 @@ public sealed partial class OptionsViewModel : ObservableObject
         }
     }
 
-    public Hotkey? GetHotkey(Profile? owner) =>
-        Hotkey.Parse(owner is null ? _settings.Current.MuteHotkey : owner.Hotkey);
+    public static string GetName(object? owner) => owner switch
+    {
+        null => "Mute all sound",
+        Profile profile => profile.Name,
+        _ => "Stop all SoundDeck sounds",
+    };
 
+    public Hotkey? GetHotkey(object? owner) => owner switch
+    {
+        null => Hotkey.Parse(_settings.Current.MuteHotkey),
+        Profile profile => Hotkey.Parse(profile.Hotkey),
+        _ => Hotkey.Parse(_settings.Current.StopSoundsHotkey, allowsSimple: true),
+    };
     public void SetHotkey(HotkeyViewModel item, Hotkey? hotkey)
     {
         if (hotkey is not null && hotkey != item.Hotkey)
         {
-            item.Problem = hotkey.Problem
+            item.Problem = hotkey.GetProblem(allowsSimple: item.Owner == StopSounds)
                 ?? (Hotkeys.FirstOrDefault(other => other != item && other.Hotkey == hotkey) is { } used
                     ? $"{hotkey} is already used for {used.Name}."
-                    : null);
+                    : null)
+                ?? (_hotkeys.FindUse(hotkey, this) is { } use ? $"{hotkey} is already used for {use}." : null);
             if (item.Problem is not null)
                 return;
         }
@@ -160,8 +180,10 @@ public sealed partial class OptionsViewModel : ObservableObject
         item.Problem = null;
         if (item.Owner is null)
             _settings.Current.MuteHotkey = hotkey?.ToString();
+        else if (item.Owner is Profile profile)
+            profile.Hotkey = hotkey?.ToString();
         else
-            item.Owner.Hotkey = hotkey?.ToString();
+            _settings.Current.StopSoundsHotkey = hotkey?.ToString();
         _settings.Save();
         ApplyHotkeys();
     }
@@ -169,15 +191,20 @@ public sealed partial class OptionsViewModel : ObservableObject
     private void ApplyHotkeys()
     {
         // This also runs for every volume change, so first check whether anything here is different.
-        List<Profile?> owners = [null, .. _profiles.Profiles];
-        var wanted = owners.Select(owner => (owner, owner?.Name ?? "", GetHotkey(owner))).ToList();
+        List<object?> owners = [null, StopSounds, .. _profiles.Profiles];
+        var wanted = owners.Select(owner => (owner, GetName(owner), GetHotkey(owner))).ToList();
         if (wanted.SequenceEqual(_applied))
             return;
 
         _applied = wanted;
-        _hotkeys.Set(wanted
+        _hotkeys.Set(this, wanted
             .Where(entry => entry.Item3 is not null)
-            .Select(entry => (entry.Item3!, entry.owner is { } profile ? () => _profiles.Switch(profile) : _toggleMute))
+            .Select(entry => new HotkeyAction(entry.Item3!, entry.Item2, entry.owner switch
+            {
+                null => _toggleMute,
+                Profile profile => () => _profiles.Switch(profile),
+                _ => _stopSounds,
+            }))
             .ToList());
 
         if (!Hotkeys.Select(item => item.Owner).SequenceEqual(owners))

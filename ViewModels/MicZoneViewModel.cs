@@ -11,7 +11,7 @@ namespace Zonix.ViewModels;
 /// <summary>The MicZone page: choose a microphone, set its volume, mute it and see how loud it is.</summary>
 public sealed partial class MicZoneViewModel : ObservableObject
 {
-    private static readonly DeviceOption WindowsDefault = new(null, "Windows default");
+    private static readonly DeviceOption WindowsDefault = DeviceOption.WindowsDefault;
 
     /// <summary>After you change something, ignore older values still arriving for this long.</summary>
     private static readonly TimeSpan UserChangeHold = TimeSpan.FromMilliseconds(500);

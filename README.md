@@ -51,11 +51,19 @@ Choose **SoundDeck** at the top for a board of sound buttons.
 | Play or stop | Click the button, or the square on it. **Stop all** stops everything |
 | Change the volume | Use the slider on the button |
 | Change the name, category or picture | Click the pencil |
+| Play it with a key | Click the pencil, then the **Shortcut** box, and press for example F6 or Ctrl+Alt+1 |
+| Stop everything with a key | **Settings**, **Stop all SoundDeck sounds** |
+| Play it on another device | Click the pencil and choose it under **Plays on** |
+| Repeat a sound | Click the pencil, then **Repeat until I stop it**. Play it again to stop it |
 | Change the order | Drag a button onto another one, or use **Earlier** and **Later** |
 | Keep different boards | **New collection**. One sound can be in several collections |
 
-Zonix keeps its own copy of each sound, so you can move or delete the original. Sounds play on the Windows default
-output, several at once if you like. Zonix doesn't send them to voice chat.
+Zonix keeps its own copy of each sound, so you can move or delete the original. Several sounds can play at once, each on
+its own device. If that device is disconnected while a sound plays, the sound stops. Until the device is back, the sound
+plays on the Windows default. Zonix doesn't send sounds to voice chat.
+
+**A single key such as F6 stops working in games and other apps while Zonix runs.** It also doesn't react while you hold
+Ctrl, Alt or Shift. F12 alone can't be used, because Windows keeps it.
 
 ## Chrome tabs
 
@@ -88,7 +96,7 @@ microphone because it hides the names of speakers without it. The extension neve
 - **Windows system sounds** can't be moved.
 - **Most Chrome tabs need one click** before they can move. This is a Chrome rule, and it lasts until you close the tab.
   Tabs without that click have no moving level bar.
-- **Shortcuts** need two of Ctrl, Alt and Shift. A game that runs as administrator, or that takes over the keyboard,
+- **Shortcuts** need two of Ctrl, Alt and Shift, except for sounds. A game that runs as administrator, or that takes over the keyboard,
   may block them.
 - **Two devices with exactly the same name** can't be told apart in Chrome. Rename one in Windows sound settings.
 

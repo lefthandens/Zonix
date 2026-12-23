@@ -33,6 +33,24 @@ public sealed class HotkeyTests
     [InlineData("Win+Alt+1")]
     public void Unusable_shortcuts_are_refused(string? text) => Assert.Null(Hotkey.Parse(text));
 
+    [Theory]
+    [InlineData("F6", true)]
+    [InlineData("Shift+F6", true)]
+    [InlineData("Ctrl+Alt+1", true)]
+    [InlineData("F12", false)] // Windows keeps it for debugging.
+    [InlineData("Alt+F4", false)]
+    [InlineData("Ctrl+C", false)]
+    [InlineData("A", false)]
+    public void Sounds_may_use_a_single_F_key(string text, bool isAllowed) =>
+        Assert.Equal(isAllowed, Hotkey.Parse(text, allowsSimple: true) is not null);
+
+    [Fact]
+    public void Only_simple_shortcuts_have_a_warning()
+    {
+        Assert.NotNull(new Hotkey(ModifierKeys.None, Key.F6).Warning);
+        Assert.Null(new Hotkey(ModifierKeys.Control | ModifierKeys.Alt, Key.F6).Warning);
+        Assert.Null(new Hotkey(ModifierKeys.None, Key.F13).Warning);
+    }
     [Fact]
     public void Every_problem_is_explained()
     {

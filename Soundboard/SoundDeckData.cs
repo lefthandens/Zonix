@@ -1,4 +1,6 @@
 using System.IO;
+using Zonix.Hotkeys;
+using Zonix.Profiles;
 using Zonix.Services;
 
 namespace Zonix.Soundboard;
@@ -22,6 +24,14 @@ public sealed class Sound
     public string? Picture { get; set; }
 
     public double Seconds { get; set; }
+
+    /// <summary>Where it plays. Null means the Windows default.</summary>
+    public RuleDevice? Device { get; set; }
+
+    public bool IsLooping { get; set; }
+
+    /// <summary>For example "F6" or "Ctrl+Alt+1". Works in every program.</summary>
+    public string? Hotkey { get; set; }
 }
 
 /// <summary>A named set of buttons in the order you gave them. One sound can be in several.</summary>
@@ -58,12 +68,16 @@ public sealed class SoundDeckData
             .Where(sound => !string.IsNullOrWhiteSpace(sound?.Id) && IsPlainFileName(sound.File))
             .DistinctBy(sound => sound.Id)
             .ToList();
+        var used = new HashSet<Hotkey>();
         foreach (var sound in Sounds)
         {
             sound.Name = string.IsNullOrWhiteSpace(sound.Name) ? "Sound" : sound.Name;
             sound.Category = SoundCategories.All.Contains(sound.Category) ? sound.Category : SoundCategories.Custom;
             sound.Volume = Math.Clamp(sound.Volume, 0, 100);
             sound.Picture = IsPlainFileName(sound.Picture) ? sound.Picture : null;
+            if (string.IsNullOrWhiteSpace(sound.Device?.Id) || string.IsNullOrWhiteSpace(sound.Device.Name))
+                sound.Device = null;
+            sound.Hotkey = Hotkey.Parse(sound.Hotkey, allowsSimple: true) is { } hotkey && used.Add(hotkey) ? hotkey.ToString() : null;
         }
 
         var known = Sounds.Select(sound => sound.Id).ToHashSet();

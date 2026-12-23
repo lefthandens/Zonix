@@ -3,6 +3,8 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Zonix.Audio;
+using Zonix.Hotkeys;
+using Zonix.Profiles;
 using Zonix.Services;
 using Zonix.Soundboard;
 
@@ -41,13 +43,18 @@ public sealed partial class SoundDeckViewModel : ObservableObject
     private readonly SoundLibrary _library;
     private readonly ISoundPlayer _player;
     private readonly IFilePicker _picker;
+    private readonly IHotkeyService _hotkeys;
+    private List<(Sound Sound, string Name, Hotkey Hotkey)> _appliedHotkeys = [];
     private IReadOnlySet<string> _playing = new HashSet<string>();
 
-    public SoundDeckViewModel(SoundLibrary library, ISoundPlayer player, IFilePicker picker, Dispatcher dispatcher)
+    public SoundDeckViewModel(
+        SoundLibrary library, ISoundPlayer player, IFilePicker picker, IHotkeyService hotkeys, Dispatcher dispatcher)
     {
         _library = library;
         _player = player;
         _picker = picker;
+        _hotkeys = hotkeys;
+        _hotkeys.Registered += ShowTaken;
         _library.Changed += Refresh;
         _player.PlayingChanged += playing => dispatcher.InvokeAsync(() => ShowPlaying(playing));
         _player.Failed += failure => dispatcher.InvokeAsync(() => ShowFailure(failure));
@@ -108,6 +115,60 @@ public sealed partial class SoundDeckViewModel : ObservableObject
     /// <summary>Shown in place of the buttons when there are none.</summary>
     [ObservableProperty]
     public partial string? EmptyText { get; private set; }
+
+    /// <summary>The connected outputs a sound can play on.</summary>
+    public IReadOnlyList<DeviceOption> Devices { get; private set; } = [];
+
+    /// <summary>True while the shortcut box waits for keys.</summary>
+    public bool IsRecording { get => _hotkeys.IsPaused; set => _hotkeys.IsPaused = value; }
+
+    /// <summary>Call when outputs come or go.</summary>
+    public void SetDevices(IReadOnlyList<DeviceOption> devices)
+    {
+        if (devices.SequenceEqual(Devices))
+            return;
+
+        Devices = devices;
+        foreach (var tile in ShownTiles)
+            tile.RefreshDevices();
+    }
+
+    /// <summary>The device if it is connected. Looks at the ID first, then the name, because Windows can give a device a new ID.</summary>
+    public DeviceOption? FindDevice(RuleDevice? device)
+    {
+        if (device is null)
+            return null;
+        if (Devices.FirstOrDefault(option => option.Id == device.Id) is { } same)
+            return same;
+
+        var sameName = Devices.Where(option => option.Name == device.Name).ToList();
+        return sameName.Count == 1 ? sameName[0] : null;
+    }
+
+    /// <summary>Plays from the beginning. A repeating sound that already plays stops instead, so one key is enough for it.</summary>
+    public void Play(Sound sound)
+    {
+        if (sound.IsLooping && _playing.Contains(sound.Id))
+            _player.Stop(sound.Id);
+        else
+            _player.Play(sound.Id, _library.GetPath(sound.File), new PlayOptions(sound.Volume / 100f, FindDevice(sound.Device)?.Id, sound.IsLooping));
+    }
+
+    public void SetHotkey(SoundTileViewModel tile, Hotkey? hotkey)
+    {
+        if (hotkey is not null && hotkey != tile.Hotkey)
+        {
+            var used = _appliedHotkeys.FirstOrDefault(entry => entry.Hotkey == hotkey && entry.Sound != tile.Sound).Name
+                ?? _hotkeys.FindUse(hotkey, this);
+            tile.HotkeyProblem = hotkey.GetProblem(allowsSimple: true)
+                ?? (used is null ? null : $"{hotkey} is already used for {used}.");
+            if (tile.HotkeyProblem is not null)
+                return;
+        }
+
+        tile.HotkeyProblem = null;
+        _library.SetHotkey(tile.Sound, hotkey);
+    }
 
     /// <summary>Call when the page appears. A file may have gone missing since the last time.</summary>
     public void SetVisible(bool isVisible)
@@ -173,6 +234,7 @@ public sealed partial class SoundDeckViewModel : ObservableObject
     [RelayCommand]
     private void CloseEditor()
     {
+        IsRecording = false;
         Edited = null;
         IsEditingCollection = false;
     }
@@ -208,8 +270,37 @@ public sealed partial class SoundDeckViewModel : ObservableObject
 
     partial void OnCategoryChanged(string value) => Refresh();
 
+    /// <summary>The tiles on the board, and the one in the editor when a filter hides it.</summary>
+    private IEnumerable<SoundTileViewModel> ShownTiles =>
+        Edited is { } edited && !Tiles.Contains(edited) ? Tiles.Append(edited) : Tiles;
+
+    /// <summary>Shortcuts work for all sounds, also for those in a collection you don't see.</summary>
+    private void ApplyHotkeys()
+    {
+        var wanted = _library.Sounds
+            .Select(sound => (Sound: sound, sound.Name, Hotkey: Hotkey.Parse(sound.Hotkey, allowsSimple: true)!))
+            .Where(entry => entry.Hotkey is not null)
+            .ToList();
+        if (wanted.SequenceEqual(_appliedHotkeys))
+            return;
+
+        _appliedHotkeys = wanted;
+        _hotkeys.Set(this, wanted.Select(entry => new HotkeyAction(entry.Hotkey, entry.Name, () => Play(entry.Sound))).ToList());
+    }
+
+    private void ShowTaken()
+    {
+        foreach (var tile in ShownTiles)
+        {
+            tile.HotkeyProblem = tile.Hotkey is { } hotkey && _hotkeys.Taken.Contains(hotkey)
+                ? "Another program uses this now, so it doesn't work here."
+                : null;
+        }
+    }
+
     private void Refresh()
     {
+        ApplyHotkeys();
         SoundCollection?[] wanted = [null, .. _library.Collections];
         if (!Collections.Select(button => button.Collection).SequenceEqual(wanted))
         {
@@ -251,14 +342,12 @@ public sealed partial class SoundDeckViewModel : ObservableObject
                 : "No sounds yet. Choose Add sounds, or drop MP3, WAV, FLAC or OGG files here.";
     }
 
-    private void ShowPlaying(IReadOnlySet<string> playing)
+    internal void ShowPlaying(IReadOnlySet<string> playing)
     {
         _playing = playing;
         IsAnythingPlaying = playing.Count > 0;
-        foreach (var tile in Tiles)
+        foreach (var tile in ShownTiles)
             tile.IsPlaying = playing.Contains(tile.Sound.Id);
-        if (Edited is { } edited)
-            edited.IsPlaying = playing.Contains(edited.Sound.Id);
     }
 
     private void ShowFailure(SoundFailure failure)
