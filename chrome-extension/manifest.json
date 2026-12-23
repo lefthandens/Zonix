@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Zonix",
+  "version": "1.0.0",
+  "description": "Choose which speaker or headset each tab plays on, from the Zonix app on this PC.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsh2ILJQKPh8RTHIC0YQzB5MT4b9NXhPU5JRNf93upiLmrrkoUY1k7YN/21rgI2TvVcPbQGIXM/H6vwMjkpInL7LYNL/cTfssf3GaWxUrPFoO/w9qNeSzScvbGeGsEunMS7Crj2iDxQDkjVKtdLuard9f55IqY0kv05paU8TVYDE8s4jhwBM4Zg1RJL5yfwd0wUY7e0yru7i5eydog313HMf8nAHB+p8v6SiRN/mdExEDy1nscm+Nv3mXuRLC597SiiuYaA3cnsZsG4RGKFAxu4lXo/m7M0vo2yPpeV3GKGT1VLNnamQvnAHlxYfOyBJHX6GLE0Cs+60XpkRpn/UjlQIDAQAB",
+  "permissions": ["activeTab", "alarms", "offscreen", "scripting", "storage", "tabCapture"],
+  "optional_host_permissions": ["*://*/*"],
+  "background": { "service_worker": "worker.js" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Zonix",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

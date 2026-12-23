@@ -5,7 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:controls="clr-namespace:Zonix.Controls"
              xmlns:vm="clr-namespace:Zonix.ViewModels"
-             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:AppViewModel}" d:DesignWidth="340"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:CardViewModel}" d:DesignWidth="340"
              Focusable="False" Margin="0,0,0,8" RenderTransformOrigin="0.5,0.5">
     <UserControl.RenderTransform>
         <ScaleTransform x:Name="Scale" />
@@ -101,10 +101,18 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12"
-                           Text="Still playing here. Restart the app, or check the sound device in its own settings."
-                           Foreground="{DynamicResource WarningBrush}"
-                           Visibility="{Binding IgnoresRoute, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12" Text="{Binding WarningText}"
+                           Foreground="{DynamicResource WarningBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding WarningText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
             </StackPanel>
         </Grid>
     </Border>

@@ -36,8 +36,8 @@ public partial class ZoneColumn : UserControl
     }
 
     /// <summary>The dragged app, or null when dropping it here would change nothing.</summary>
-    private AppViewModel? GetDroppable(DragEventArgs e) =>
-        e.Data.GetData(typeof(AppViewModel)) is AppViewModel app
+    private CardViewModel? GetDroppable(DragEventArgs e) =>
+        e.Data.GetData(typeof(CardViewModel)) is CardViewModel app
         && DataContext is ZoneViewModel zone
         && app.ZoneDeviceId != zone.DeviceId
             ? app

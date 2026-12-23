@@ -1,4 +1,5 @@
 using Zonix.Audio;
+using Zonix.Browser;
 using Zonix.Services;
 
 namespace Zonix.Profiles;
@@ -7,14 +8,18 @@ namespace Zonix.Profiles;
 /// Remembers what you change, and applies it again when an app opens, a device returns or you switch profile.
 /// Every change you make in Zonix goes through here. Use it from one thread only.
 /// </summary>
-public sealed class ProfileService(IAudioMixerService mixer, SettingsStore settings)
+public sealed class ProfileService(IAudioMixerService mixer, IBrowserTabs browser, SettingsStore settings)
 {
     public const int MaxNameLength = 24;
 
     /// <summary>Apps whose rule was applied since they opened, and whether their chosen device was connected then.</summary>
     private readonly Dictionary<string, bool> _applied = [];
 
+    /// <summary>The same for browser tabs, with the website each tab showed at that time.</summary>
+    private readonly Dictionary<string, (string Site, bool IsConnected)> _appliedTabs = [];
+
     private MixerSnapshot _snapshot = new([], null);
+    private IReadOnlyList<TabSnapshot> _tabs = [];
 
     /// <summary>Raised when profiles are added, renamed, removed or switched, or when their rules change.</summary>
     public event Action? Changed;
@@ -42,6 +47,35 @@ public sealed class ProfileService(IAudioMixerService mixer, SettingsStore setti
         Remember(app.AppKey, appName, rule => rule with { Device = device });
         _applied[app.AppKey] = true;
         mixer.MoveApp(app, device.Id);
+    }
+
+    // Tabs come and go, so their choices are remembered for the website.
+
+    public static string GetSiteKey(string site) => $"site:{site}";
+
+    public void SetTabVolume(TabSnapshot tab, int volume)
+    {
+        RememberSite(tab, rule => rule with { Volume = volume });
+        browser.SetVolume(tab.Key, volume);
+    }
+
+    public void SetTabMute(TabSnapshot tab, bool isMuted)
+    {
+        RememberSite(tab, rule => rule with { IsMuted = isMuted });
+        browser.SetMute(tab.Key, isMuted);
+    }
+
+    public void MoveTab(TabSnapshot tab, RuleDevice device)
+    {
+        RememberSite(tab, rule => rule with { Device = device });
+        _appliedTabs[tab.Key] = (tab.Site, true);
+        browser.Move(tab.Key, device.Id is null ? null : device.Name);
+    }
+
+    private void RememberSite(TabSnapshot tab, Func<AppRule, AppRule> change)
+    {
+        if (tab.Site.Length > 0)
+            Remember(GetSiteKey(tab.Site), tab.Site, change);
     }
 
     /// <summary>Windows refused this move, so don't try it again every time the app opens.</summary>
@@ -102,6 +136,44 @@ public sealed class ProfileService(IAudioMixerService mixer, SettingsStore setti
             // When the chosen device is missing, deviceId is null here, which means System Default.
             if (rule.Device is not null && places[0].App.RoutedDeviceId != deviceId)
                 mixer.MoveApp(new AppOnDevice(places[0].DeviceId, key), deviceId);
+        }
+
+        UpdateTabs(_tabs); // A device may have come or gone.
+    }
+
+    /// <summary>Call for every change in browser tabs. Works like <see cref="Update"/>, but per website.</summary>
+    public void UpdateTabs(IReadOnlyList<TabSnapshot> tabs)
+    {
+        _tabs = tabs;
+        if (_snapshot.Zones.Count == 0)
+            return; // The devices are not known yet.
+
+        var open = tabs.Select(tab => tab.Key).ToHashSet();
+        foreach (var closed in _appliedTabs.Keys.Where(key => !open.Contains(key)).ToList())
+            _appliedTabs.Remove(closed);
+
+        foreach (var tab in tabs)
+        {
+            var rule = tab.Site.Length > 0 ? Active.Rules.GetValueOrDefault(GetSiteKey(tab.Site)) : null;
+            var deviceId = FindDevice(rule?.Device);
+            var isConnected = rule?.Device?.Id is null || deviceId is not null;
+
+            var isNew = !_appliedTabs.TryGetValue(tab.Key, out var applied) || applied.Site != tab.Site;
+            if (!isNew && applied.IsConnected == isConnected)
+                continue;
+
+            _appliedTabs[tab.Key] = (tab.Site, isConnected);
+            if (rule is null)
+                continue;
+
+            if (isNew && rule.Volume is { } volume && volume != tab.Volume)
+                browser.SetVolume(tab.Key, volume);
+            if (isNew && rule.IsMuted is { } isMuted && isMuted != tab.IsMuted)
+                browser.SetMute(tab.Key, isMuted);
+
+            var deviceName = _snapshot.Zones.FirstOrDefault(zone => zone.DeviceId == deviceId)?.FullName;
+            if (rule.Device is not null && tab.WantedDevice != deviceName)
+                browser.Move(tab.Key, deviceName);
         }
     }
 
@@ -212,6 +284,7 @@ public sealed class ProfileService(IAudioMixerService mixer, SettingsStore setti
     private void ApplyEverything()
     {
         _applied.Clear();
+        _appliedTabs.Clear();
         Update(_snapshot);
     }
 

@@ -1,0 +1,51 @@
+<UserControl x:Class="Zonix.Views.ChromeButton"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Zonix.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:ChromeViewModel}"
+             Focusable="False">
+    <UserControl.Resources>
+        <Style x:Key="Step" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,10,0,0" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <Button x:Name="OpenButton" Content="Chrome tabs" Command="{Binding OpenCommand}" />
+
+        <Popup x:Name="Panel" IsOpen="{Binding IsOpen}" StaysOpen="False" AllowsTransparency="True" Placement="Bottom"
+               PlacementTarget="{Binding ElementName=OpenButton}" VerticalOffset="4" KeyDown="OnPanelKeyDown"
+               Opened="OnPanelOpened">
+            <Border Width="380" Padding="16" CornerRadius="10" BorderThickness="1" UseLayoutRounding="True"
+                    Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
+                    TextElement.Foreground="{DynamicResource TextBrush}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap"
+                               AutomationProperties.LiveSetting="Polite" />
+
+                    <TextBlock Style="{StaticResource Step}"
+                               Text="1. In Chrome, type chrome://extensions in the address bar and turn on Developer mode." />
+                    <TextBlock Style="{StaticResource Step}"
+                               Text="2. Choose Load unpacked and pick the chrome-extension folder." />
+                    <Button x:Name="FolderButton" Content="Show the folder" HorizontalAlignment="Left" Margin="0,8,0,0"
+                            Command="{Binding OpenFolderCommand}" />
+                    <TextBlock Style="{StaticResource Step}"
+                               Text="3. A setup page opens in Chrome. Paste this pairing code there." />
+                    <DockPanel Margin="0,8,0,0">
+                        <Button DockPanel.Dock="Right" Content="{Binding CopyText}" Margin="8,0,0,0" MinWidth="84"
+                                Command="{Binding CopyCodeCommand}" />
+                        <TextBox Text="{Binding PairingCode, Mode=OneWay}" IsReadOnly="True" FontSize="12"
+                                 VerticalContentAlignment="Center" AutomationProperties.Name="Pairing code" />
+                    </DockPanel>
+
+                    <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,16,0,8"
+                               Foreground="{DynamicResource SecondaryTextBrush}"
+                               Text="Keep the code to yourself. If someone else saw it, make a new one and enter it in Chrome again." />
+                    <Button Content="Make a new code" HorizontalAlignment="Left" Command="{Binding ReplaceCodeCommand}" />
+                </StackPanel>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

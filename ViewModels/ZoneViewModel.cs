@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Zonix.Audio;
+using Zonix.Browser;
 using Zonix.Profiles;
 using Zonix.Services;
 
@@ -19,7 +20,7 @@ public sealed partial class ZoneViewModel(
 
     public string DeviceId { get; } = snapshot.DeviceId;
     public int ColorIndex { get; } = colorIndex;
-    public ObservableCollection<AppViewModel> Apps { get; } = [];
+    public ObservableCollection<CardViewModel> Cards { get; } = [];
 
     /// <summary>"Speakers" becomes "Speaker Zone".</summary>
     public string ZoneName { get; } = snapshot.Name switch
@@ -39,25 +40,46 @@ public sealed partial class ZoneViewModel(
     [ObservableProperty]
     public partial double Glow { get; private set; } = RestingGlow;
 
-    public void Update(ZoneSnapshot latest, DeviceChoices devices)
+    public void Update(ZoneSnapshot latest, IEnumerable<TabSnapshot> tabs, DeviceChoices devices)
     {
         Description = latest.IsDefault ? $"{latest.HardwareName}, the Windows default" : latest.HardwareName;
-        Apps.SyncWith(
-            latest.Apps,
-            vm => vm.Key,
-            app => app.Key,
-            app => new AppViewModel(DeviceId, app, profiles, icons, focus),
-            (vm, app) => vm.Update(app, devices));
-        HasNoApps = Apps.All(app => app.IsSystemSounds);
+
+        // Apps first, then tabs, then system sounds.
+        List<Source> sources =
+        [
+            .. latest.Apps.Where(app => !app.IsSystemSounds).Select(app => new Source(app.Key, app, null)),
+            .. tabs.Select(tab => new Source(tab.Key, null, tab)),
+            .. latest.Apps.Where(app => app.IsSystemSounds).Select(app => new Source(app.Key, app, null)),
+        ];
+        Cards.SyncWith(
+            sources,
+            card => card.Key,
+            source => source.Key,
+            source => source.Tab is { } tab
+                ? new TabViewModel(DeviceId, tab, profiles, focus)
+                : new AppViewModel(DeviceId, source.App!, profiles, icons, focus),
+            (card, source) =>
+            {
+                if (card is TabViewModel tabCard)
+                    tabCard.Update(source.Tab!, devices);
+                else
+                    ((AppViewModel)card).Update(source.App!, devices);
+            });
+        HasNoApps = Cards.All(card => !card.CanMove);
     }
 
-    public void Tick(IReadOnlyDictionary<AppOnDevice, float> levels)
+    /// <summary>Either an app or a tab.</summary>
+    private sealed record Source(string Key, AppSnapshot? App, TabSnapshot? Tab);
+
+    public void Tick(IReadOnlyDictionary<AppOnDevice, float> appLevels, IReadOnlyDictionary<string, float> tabLevels)
     {
         var loudest = 0.0;
-        foreach (var app in Apps)
+        foreach (var card in Cards)
         {
-            app.Tick(levels);
-            loudest = Math.Max(loudest, app.Level);
+            card.Tick(card is TabViewModel
+                ? tabLevels.GetValueOrDefault(card.Key)
+                : appLevels.GetValueOrDefault(new AppOnDevice(DeviceId, card.Key)));
+            loudest = Math.Max(loudest, card.Level);
         }
 
         // Changes slower than the volume bars, so it feels like light and does not flicker.

@@ -1,5 +1,6 @@
 using System.IO;
 using Zonix.Audio;
+using Zonix.Browser;
 
 namespace Zonix.Tests;
 
@@ -23,6 +24,23 @@ internal sealed class FakeMixer : IAudioMixerService
     public void Dispose() { }
 
     /// <summary>Returns the requests made since the last call.</summary>
+    public string[] Take()
+    {
+        var taken = _requests.ToArray();
+        _requests.Clear();
+        return taken;
+    }
+}
+
+/// <summary>Stands in for the browser and writes down every request.</summary>
+internal sealed class FakeBrowser : IBrowserTabs
+{
+    private readonly List<string> _requests = [];
+
+    public void SetVolume(string tabKey, int volume) => _requests.Add($"volume {tabKey} {volume}");
+    public void SetMute(string tabKey, bool isMuted) => _requests.Add($"mute {tabKey} {isMuted}");
+    public void Move(string tabKey, string? deviceName) => _requests.Add($"move {tabKey} {deviceName ?? "default"}");
+
     public string[] Take()
     {
         var taken = _requests.ToArray();

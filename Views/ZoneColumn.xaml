@@ -63,7 +63,7 @@
             </Grid>
 
             <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-10,0" Padding="0,0,10,0">
-                <ItemsControl ItemsSource="{Binding Apps}" Focusable="False">
+                <ItemsControl ItemsSource="{Binding Cards}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <views:AppCard />

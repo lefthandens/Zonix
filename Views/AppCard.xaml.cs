@@ -20,7 +20,7 @@ public partial class AppCard : UserControl
         Loaded += OnLoaded;
     }
 
-    private AppViewModel? App => DataContext as AppViewModel;
+    private CardViewModel? App => DataContext as CardViewModel;
 
     /// <summary>A new card settles into place, so you can see where a moved app landed.</summary>
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -71,7 +71,7 @@ public partial class AppCard : UserControl
         Opacity = 0.35;
         try
         {
-            DragDrop.DoDragDrop(this, new DataObject(typeof(AppViewModel), App!), DragDropEffects.Move);
+            DragDrop.DoDragDrop(this, new DataObject(typeof(CardViewModel), App!), DragDropEffects.Move);
         }
         finally
         {

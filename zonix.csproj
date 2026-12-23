@@ -18,6 +18,11 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);Zonix.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
+  <!-- The Chrome extension ships as normal files next to Zonix.exe, because Chrome loads it from a folder. -->
+  <ItemGroup>
+    <Content Include="chrome-extension\**" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Zonix.Tests" />
   </ItemGroup>

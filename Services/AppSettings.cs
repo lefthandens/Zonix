@@ -17,6 +17,9 @@ public sealed class AppSettings
     /// <summary>Which accent color each device has, so a zone keeps its color.</summary>
     public Dictionary<string, int> ZoneColors { get; set; } = [];
 
+    /// <summary>The Chrome extension must know this code before Zonix listens to it.</summary>
+    public string BrowserPairingCode { get; set; } = "";
+
     public string ActiveProfile { get; set; } = "";
 
     public List<Profile> Profiles { get; set; } = [];

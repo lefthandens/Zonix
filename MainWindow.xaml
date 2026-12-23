@@ -33,7 +33,10 @@
                        Foreground="{DynamicResource SecondaryTextBrush}" />
         </DockPanel>
 
-        <views:ProfileBar DockPanel.Dock="Top" Margin="0,0,0,8" DataContext="{Binding Profiles}" />
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <views:ProfileBar Margin="0,0,8,0" DataContext="{Binding Profiles}" />
+            <views:ChromeButton Margin="0,0,0,8" DataContext="{Binding Chrome}" />
+        </WrapPanel>
 
         <Border DockPanel.Dock="Top" Margin="0,0,0,16" Padding="14,10" CornerRadius="8"
                 Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1">

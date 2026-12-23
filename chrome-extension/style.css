@@ -1,0 +1,51 @@
+:root {
+  color-scheme: light dark;
+  --window: light-dark(#e3e8f1, #1b2130);
+  --card: light-dark(#ffffff, #303950);
+  --edge: light-dark(#d3dae8, #3d4863);
+  --text: light-dark(#182033, #f1f4fb);
+  --secondary: light-dark(#4c5872, #c0cadf);
+  --accent: light-dark(#007c91, #3fddf0);
+  --on-accent: light-dark(#ffffff, #14202b);
+  --warning: light-dark(#b3261e, #ff9c94);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--window);
+  color: var(--text);
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+}
+
+h1, h2 { font-family: Bahnschrift, "Segoe UI", sans-serif; font-weight: 400; margin: 0; }
+h1 { font-size: 28px; }
+h2 { font-size: 18px; }
+p { margin: 6px 0; color: var(--secondary); }
+.warning { color: var(--warning); }
+[hidden] { display: none !important; }
+
+button, input {
+  font: inherit;
+  color: var(--text);
+  border-radius: 6px;
+  border: 1px solid var(--edge);
+  padding: 7px 12px;
+  background: var(--window);
+}
+button { cursor: pointer; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: 0.6; cursor: default; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+.popup { width: 300px; padding: 16px; border-top: 3px solid var(--accent); }
+.popup button { width: 100%; margin-top: 8px; }
+
+.setup { max-width: 620px; margin: 0 auto; padding: 48px 20px; }
+.setup ol { list-style: none; padding: 0; margin: 28px 0; display: grid; gap: 12px; }
+.setup li { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 18px 20px; }
+.setup li.done { border-left: 3px solid var(--accent); }
+.setup form { display: flex; gap: 8px; margin-top: 10px; }
+.setup input { flex: 1; min-width: 0; }
+.setup li > button { margin-top: 6px; }

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Set up Zonix for Chrome</title>
+<link rel="stylesheet" href="style.css">
+<body class="setup">
+  <h1>Set up Zonix for Chrome</h1>
+  <p>Three steps, then each tab can play in its own zone.</p>
+
+  <ol>
+    <li id="step-connect">
+      <h2>1. Connect to Zonix</h2>
+      <p>In Zonix, choose “Chrome tabs” and copy the pairing code.</p>
+      <form id="pair">
+        <input id="token" aria-label="Pairing code" placeholder="Pairing code" autocomplete="off" spellcheck="false">
+        <button class="main">Connect</button>
+      </form>
+      <p id="connection" role="status"></p>
+    </li>
+
+    <li id="step-sites">
+      <h2>2. Let Zonix see your tabs</h2>
+      <p>This shows tab names in Zonix and lets it change the volume of players on websites. Chrome will say that
+        Zonix can “read and change your data”. Zonix only looks at the tab's name, address and icon, and its audio and
+        video players. They go to Zonix on this PC and nowhere else.</p>
+      <button id="sites" class="main">Allow websites</button>
+      <p>Prefer not to? Skip this. Tabs you click still work, but they may appear without a name.</p>
+    </li>
+
+    <li id="step-names">
+      <h2>3. Show your device names</h2>
+      <p>Chrome only reveals the names of speakers and headphones to pages that may use the microphone, so it will
+        ask about your microphone. Zonix switches it off again at once. It never listens, records or saves anything.</p>
+      <button id="names" class="main">Allow device names</button>
+      <p id="devices" role="status"></p>
+    </li>
+  </ol>
+
+  <h2>Using it</h2>
+  <p>Choose a device for a tab in Zonix. If a pink “!” appears on the Zonix icon, click the icon on that tab once.
+    Chrome needs that click before an extension may move a tab's sound. To keep the icon visible, choose the puzzle
+    piece in Chrome's toolbar and pin Zonix.</p>
+  <script src="names.js"></script>
+  <script src="setup.js"></script>
+</body>
+</html>

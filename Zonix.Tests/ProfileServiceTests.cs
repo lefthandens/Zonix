@@ -1,4 +1,5 @@
 using Zonix.Audio;
+using Zonix.Browser;
 using Zonix.Profiles;
 using Zonix.Services;
 
@@ -13,13 +14,14 @@ public sealed class ProfileServiceTests : IDisposable
 
     private readonly TempFolder _folder = new();
     private readonly FakeMixer _mixer = new();
+    private readonly FakeBrowser _browser = new();
     private readonly SettingsStore _settings;
     private readonly ProfileService _service;
 
     public ProfileServiceTests()
     {
         _settings = new SettingsStore(_folder.FullName);
-        _service = new ProfileService(_mixer, _settings);
+        _service = new ProfileService(_mixer, _browser, _settings);
     }
 
     public void Dispose()
@@ -234,8 +236,72 @@ public sealed class ProfileServiceTests : IDisposable
 
         using var settings = new SettingsStore(_folder.FullName);
         var mixer = new FakeMixer();
-        new ProfileService(mixer, settings).Update(Both(App("game")));
+        new ProfileService(mixer, new FakeBrowser(), settings).Update(Both(App("game")));
         Assert.Equal(["volume game 30", "move game headset-id"], mixer.Take());
+    }
+
+    private static TabSnapshot Tab(string key, string site, int volume = 100, string? wanted = null) =>
+        new(key, "Title", site, null, volume, false, wanted, wanted, false, null);
+
+    [Fact]
+    public void A_website_is_remembered_for_its_next_tab()
+    {
+        _service.Update(Both());
+        var tab = Tab("a/1", "youtube.com");
+        _service.UpdateTabs([tab]);
+        _service.MoveTab(tab, HeadsetDevice);
+        _service.SetTabVolume(tab, 40);
+        Assert.Equal(["move a/1 Headset (USB)", "volume a/1 40"], _browser.Take());
+
+        _service.UpdateTabs([Tab("a/1", "youtube.com", 40, "Headset (USB)"), Tab("a/2", "youtube.com"), Tab("a/3", "facebook.com")]);
+        Assert.Equal(["volume a/2 40", "move a/2 Headset (USB)"], _browser.Take());
+    }
+
+    [Fact]
+    public void A_tab_gets_the_rule_of_the_website_it_goes_to()
+    {
+        _service.Update(Both());
+        _service.SetTabVolume(Tab("a/9", "youtube.com"), 40);
+        _browser.Take();
+        _service.UpdateTabs([Tab("a/1", "facebook.com")]);
+        Assert.Empty(_browser.Take());
+        _service.UpdateTabs([Tab("a/1", "youtube.com")]);
+        Assert.Equal(["volume a/1 40"], _browser.Take());
+    }
+
+    [Fact]
+    public void Tabs_fall_back_and_return_with_their_device()
+    {
+        _service.Update(Both());
+        _service.MoveTab(Tab("a/1", "youtube.com"), HeadsetDevice);
+        _service.UpdateTabs([Tab("a/1", "youtube.com", wanted: "Headset (USB)")]);
+        _browser.Take();
+
+        _service.Update(OnlySpeakers());
+        Assert.Equal(["move a/1 default"], _browser.Take());
+        _service.UpdateTabs([Tab("a/1", "youtube.com")]);
+        _service.Update(Both());
+        Assert.Equal(["move a/1 Headset (USB)"], _browser.Take());
+    }
+
+    [Fact]
+    public void Switching_profile_also_changes_tabs()
+    {
+        _service.Update(Both());
+        _service.UpdateTabs([Tab("a/1", "youtube.com")]);
+        var gaming = _service.Profiles.Single(p => p.Name == "Gaming");
+        gaming.Rules[ProfileService.GetSiteKey("youtube.com")] = new AppRule { AppName = "youtube.com", Volume = 20 };
+        _service.Switch(gaming);
+        Assert.Equal(["volume a/1 20"], _browser.Take());
+    }
+
+    [Fact]
+    public void A_tab_with_a_hidden_address_works_but_is_not_remembered()
+    {
+        _service.Update(Both());
+        _service.SetTabVolume(Tab("a/1", ""), 40);
+        Assert.Single(_browser.Take());
+        Assert.Empty(_service.Active.Rules);
     }
 
     [Theory]

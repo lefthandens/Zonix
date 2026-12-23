@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Zonix.Audio;
+using Zonix.Browser;
 using Zonix.Profiles;
 using Zonix.Services;
 
@@ -19,17 +20,27 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly FocusAfterMove _focus = new();
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _meterTimer;
+    private readonly BrowserLink _browser;
     private MixerSnapshot _snapshot = new([], null);
+    private IReadOnlyList<TabSnapshot> _tabs = [];
 
-    public MainViewModel(IAudioMixerService mixer, AppIconService icons, ThemeService themes, SettingsStore settings, Dispatcher dispatcher)
+    public MainViewModel(IAudioMixerService mixer, BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings, Dispatcher dispatcher)
     {
         _mixer = mixer;
         _icons = icons;
         _themes = themes;
         _settings = settings;
-        _profiles = new ProfileService(mixer, settings);
+        _browser = browser;
+        _profiles = new ProfileService(mixer, browser, settings);
         _profiles.Changed += RefreshCards;
         Profiles = new ProfilesViewModel(_profiles);
+        Chrome = new ChromeViewModel(browser, dispatcher);
+        _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
+        {
+            _tabs = tabs;
+            _profiles.UpdateTabs(tabs);
+            RefreshCards();
+        });
         _dispatcher = dispatcher;
         _mixer.SnapshotChanged += snapshot => _dispatcher.InvokeAsync(() => Apply(snapshot));
         _mixer.RoutingFailed += failure => _dispatcher.InvokeAsync(() =>
@@ -49,6 +60,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<ZoneViewModel> Zones { get; } = [];
 
     public ProfilesViewModel Profiles { get; }
+
+    public ChromeViewModel Chrome { get; }
 
     public AppTheme Theme
     {
@@ -102,6 +115,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void RefreshCards()
     {
         var snapshot = _snapshot;
+        var tabsByZone = _tabs.ToLookup(tab => GetTabZone(tab)?.DeviceId);
         var devices = new DeviceChoices(
             snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName)).ToList(),
             snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
@@ -110,17 +124,42 @@ public sealed partial class MainViewModel : ObservableObject
             vm => vm.DeviceId,
             zone => zone.DeviceId,
             zone => new ZoneViewModel(zone, GetZoneColor(zone.DeviceId), _profiles, _icons, _focus),
-            (vm, zone) => vm.Update(zone, devices));
+            (vm, zone) => vm.Update(
+                HasMovedTabs ? HideRouteWarnings(zone) : zone, tabsByZone[zone.DeviceId], devices));
 
         StatusMessage = snapshot.Error
             ?? (Zones.Count == 0 ? "No speakers or headphones found. Connect one and it will appear here." : null);
+    }
+
+    private bool HasMovedTabs => _tabs.Any(tab => tab.Device is not null);
+
+    /// <summary>With moved tabs, a browser plays on several devices on purpose. That is not a problem to report.</summary>
+    private static ZoneSnapshot HideRouteWarnings(ZoneSnapshot zone) => zone with
+    {
+        Apps = zone.Apps.Select(app => IsBrowser(app) ? app with { IgnoresRoute = false } : app).ToList(),
+    };
+
+    private static bool IsBrowser(AppSnapshot app) =>
+        app.Key.EndsWith(@"\chrome.exe", StringComparison.Ordinal) || app.Key.EndsWith(@"\msedge.exe", StringComparison.Ordinal);
+
+    /// <summary>A tab without its own device plays wherever the browser plays.</summary>
+    private ZoneSnapshot? GetTabZone(TabSnapshot tab)
+    {
+        var zones = _snapshot.Zones;
+        if (tab.Device is not null && zones.FirstOrDefault(z => z.FullName == tab.Device) is { } own)
+            return own;
+
+        var browserDevice = zones.SelectMany(z => z.Apps).FirstOrDefault(IsBrowser)?.RoutedDeviceId;
+        return zones.FirstOrDefault(z => z.DeviceId == browserDevice)
+            ?? zones.FirstOrDefault(z => z.IsDefault)
+            ?? zones.FirstOrDefault();
     }
 
     private void UpdateMeters()
     {
         var levels = _mixer.Levels;
         foreach (var zone in Zones)
-            zone.Tick(levels);
+            zone.Tick(levels, _browser.Levels);
     }
 
     /// <summary>A device keeps its color forever. A new device gets the first color that no other device has.</summary>
