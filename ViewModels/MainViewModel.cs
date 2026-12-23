@@ -191,9 +191,9 @@ public sealed partial class MainViewModel : ObservableObject
         var snapshot = _snapshot;
         var tabsByZone = _tabs.ToLookup(tab => GetTabZone(tab)?.DeviceId);
         List<DeviceOption> all = [.. snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName))];
-        var shown = snapshot.Zones
-            .Where(zone => _settings.Current.ShowVirtualDevices || IsUseful(zone, tabsByZone.Contains(zone.DeviceId)))
-            .ToList();
+        var shown = ZoneOrder.Sort(
+            snapshot.Zones.Where(zone => _settings.Current.ShowVirtualDevices || IsUseful(zone, tabsByZone.Contains(zone.DeviceId))),
+            _settings.Current.ZoneOrder);
         var devices = new DeviceChoices(
             all.Where(option => shown.Any(zone => zone.DeviceId == option.Id)).ToList(),
             snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
@@ -204,12 +204,23 @@ public sealed partial class MainViewModel : ObservableObject
             shown,
             vm => vm.DeviceId,
             zone => zone.DeviceId,
-            zone => new ZoneViewModel(zone, GetZoneColor(zone.DeviceId), _profiles, _icons, _focus),
+            zone => new ZoneViewModel(zone, GetZoneColor(zone.DeviceId), _profiles, _icons, _focus, MoveZone),
             (vm, zone) => vm.Update(
                 HasMovedTabs ? HideRouteWarnings(zone) : zone, tabsByZone[zone.DeviceId], devices));
 
         StatusMessage = snapshot.Error
             ?? (Zones.Count == 0 ? "No speakers or headphones found. Connect one and it will appear here." : null);
+    }
+
+    private void MoveZone(ZoneViewModel zone, ZoneViewModel target)
+    {
+        if (zone == target)
+            return;
+
+        _settings.Current.ZoneOrder = ZoneOrder.Move(
+            _settings.Current.ZoneOrder, Zones.Select(shown => shown.DeviceId), zone.DeviceId, target.DeviceId);
+        _settings.Save();
+        RefreshCards();
     }
 
     /// <summary>

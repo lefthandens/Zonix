@@ -46,7 +46,8 @@
                 Background="{Binding Path=(controls:Accent.Brush), RelativeSource={RelativeSource Self}}" />
 
         <DockPanel Margin="14,18,14,6">
-            <StackPanel DockPanel.Dock="Top" Margin="2,0,2,16">
+            <!-- Drag the zone by its title. -->
+            <StackPanel x:Name="Header" DockPanel.Dock="Top" Margin="2,0,2,16" Background="Transparent" Cursor="SizeAll">
                 <TextBlock Text="{Binding ZoneName}" FontFamily="{DynamicResource DisplayFont}" FontSize="24"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding ZoneName}"
                            AutomationProperties.HeadingLevel="Level1" />

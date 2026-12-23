@@ -33,6 +33,9 @@ public sealed class AppSettings
     /// <summary>Which accent color each device has, so a zone keeps its color.</summary>
     public Dictionary<string, int> ZoneColors { get; set; } = [];
 
+    /// <summary>The device IDs of the zones, from left to right. Empty until you move one.</summary>
+    public List<string> ZoneOrder { get; set; } = [];
+
     /// <summary>Only in older files. The microphone now belongs to each profile.</summary>
     public RuleDevice? Microphone { get; set; }
 
@@ -71,6 +74,7 @@ public sealed class AppSettings
     public AppSettings Repair()
     {
         ZoneColors ??= [];
+        ZoneOrder = (ZoneOrder ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         MutedByZonix ??= [];
         SentSoundVolume = Math.Clamp(SentSoundVolume, 0, 100);
         if (string.IsNullOrWhiteSpace(VirtualOutput?.Id) || string.IsNullOrWhiteSpace(VirtualOutput.Name))

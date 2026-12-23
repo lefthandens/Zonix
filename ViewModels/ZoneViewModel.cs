@@ -10,7 +10,8 @@ namespace Zonix.ViewModels;
 
 /// <summary>One output device and its app cards.</summary>
 public sealed partial class ZoneViewModel(
-    ZoneSnapshot snapshot, int colorIndex, ProfileService profiles, AppIconService icons, FocusAfterMove focus)
+    ZoneSnapshot snapshot, int colorIndex, ProfileService profiles, AppIconService icons, FocusAfterMove focus,
+    Action<ZoneViewModel, ZoneViewModel> move)
     : ObservableObject
 {
     /// <summary>How many zone colors the themes have: Accent0 to Accent4.</summary>
@@ -70,6 +71,9 @@ public sealed partial class ZoneViewModel(
             });
         HasNoApps = Cards.All(card => !card.CanMove);
     }
+
+    /// <summary>Puts a dragged zone here. This one moves over.</summary>
+    public void MakeRoomFor(ZoneViewModel dragged) => move(dragged, this);
 
     /// <summary>Either an app or a tab.</summary>
     private sealed record Source(string Key, AppSnapshot? App, TabSnapshot? Tab);

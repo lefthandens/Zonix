@@ -20,6 +20,7 @@ yourself, choose **More info**, then **Run anyway**. With Smart App Control on, 
 | You want to | Do this |
 | --- | --- |
 | Move an app | Drag its card to another zone, or use the list on the card |
+| Change the order of the zones | Drag a zone by its title onto another one |
 | Change volume or mute | Use the slider or speaker button on the card |
 | Silence everything | **Mute all**. Pressing it again leaves devices muted that were already muted |
 | Keep different setups | Choose a profile (Everyday, Gaming, Work, Music). It remembers every change you make while it's active |
