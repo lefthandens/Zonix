@@ -4,13 +4,17 @@ namespace Zonix.Audio;
 /// <param name="Key">Stable identity: the packaged-app ID, or the full path of the program file.</param>
 /// <param name="IconSource">What to load the icon from: a program path or a shell path. Null for system sounds.</param>
 /// <param name="Volume">0.0 to 1.0.</param>
+/// <param name="RoutedDeviceId">The device chosen for this app, or null for System Default.</param>
+/// <param name="IgnoresRoute">True when the app keeps playing on a different device than the chosen one.</param>
 public sealed record AppSnapshot(
     string Key,
     string Name,
     string? IconSource,
     bool IsSystemSounds,
     float Volume,
-    bool IsMuted);
+    bool IsMuted,
+    string? RoutedDeviceId,
+    bool IgnoresRoute);
 
 /// <summary>One active output device and the apps that have a sound session on it.</summary>
 public sealed record ZoneSnapshot(

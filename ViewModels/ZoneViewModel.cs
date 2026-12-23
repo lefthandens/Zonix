@@ -20,7 +20,7 @@ public sealed partial class ZoneViewModel(ZoneSnapshot snapshot, IAudioMixerServ
     [ObservableProperty]
     public partial bool HasNoApps { get; private set; }
 
-    public void Update(ZoneSnapshot latest)
+    public void Update(ZoneSnapshot latest, IReadOnlyList<DeviceOption> devices)
     {
         IsDefault = latest.IsDefault;
         Apps.SyncWith(
@@ -28,7 +28,7 @@ public sealed partial class ZoneViewModel(ZoneSnapshot snapshot, IAudioMixerServ
             vm => vm.Key,
             app => app.Key,
             app => new AppViewModel(DeviceId, app, mixer, icons),
-            (vm, app) => vm.Update(app));
+            (vm, app) => vm.Update(app, devices));
         HasNoApps = Apps.Count == 0;
     }
 }

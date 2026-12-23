@@ -1,4 +1,4 @@
-﻿<Window x:Class="Zonix.MainWindow"
+<Window x:Class="Zonix.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -25,6 +25,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -67,6 +68,17 @@
                     <ProgressBar Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,0"
                                  Style="{StaticResource LevelMeter}" Value="{Binding Level, Mode=OneWay}"
                                  AutomationProperties.Name="{Binding Name, StringFormat={}{0} sound level}" />
+
+                    <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="0,10,0,0"
+                                Visibility="{Binding CanMove, Converter={StaticResource BoolToVisibility}}">
+                        <ComboBox ItemsSource="{Binding DeviceOptions}" SelectedItem="{Binding SelectedDevice}"
+                                  DisplayMemberPath="Name" Padding="8,5"
+                                  AutomationProperties.Name="{Binding Name, StringFormat={}{0} output device}" />
+                        <TextBlock Margin="2,6,2,0" TextWrapping="Wrap" FontSize="12"
+                                   Text="Still playing here. Restart the app, or check the sound device in its own settings."
+                                   Foreground="{DynamicResource MutedBrush}"
+                                   Visibility="{Binding IgnoresRoute, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -98,7 +110,28 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid Margin="16">
+    <DockPanel Margin="16">
+        <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="12" CornerRadius="8"
+                Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource MutedBrush}" BorderThickness="1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding RoutingError}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Dismiss" Padding="10,5" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding DismissRoutingErrorCommand}" />
+                <Button DockPanel.Dock="Right" Content="Open Windows volume mixer" Padding="10,5" Margin="12,0,0,0"
+                        VerticalAlignment="Center" Command="{Binding OpenWindowsMixerCommand}" />
+                <TextBlock Text="{Binding RoutingError}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Assertive" />
+            </DockPanel>
+        </Border>
+        <Grid>
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
             <ItemsControl ItemsSource="{Binding Zones}" Focusable="False">
                 <ItemsControl.ItemsPanel>
@@ -111,5 +144,6 @@
         <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
                    HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16"
                    Foreground="{DynamicResource SecondaryTextBrush}" />
-    </Grid>
+        </Grid>
+    </DockPanel>
 </Window>

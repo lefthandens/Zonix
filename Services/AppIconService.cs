@@ -15,7 +15,20 @@ public sealed class AppIconService
 
     /// <summary>Returns null when the app has no readable icon.</summary>
     public Task<ImageSource?> GetIconAsync(string iconSource) =>
-        _icons.GetOrAdd(iconSource, source => Task.Run(() => Load(source)));
+        _icons.GetOrAdd(iconSource, source => LoadWithRetryAsync(source));
+
+    /// <summary>Windows sometimes needs a moment to prepare an icon, so one failure is not final.</summary>
+    private static async Task<ImageSource?> LoadWithRetryAsync(string source)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var icon = await Task.Run(() => Load(source)).ConfigureAwait(false);
+            if (icon is not null || attempt == 5)
+                return icon;
+
+            await Task.Delay(TimeSpan.FromSeconds(attempt)).ConfigureAwait(false);
+        }
+    }
 
     private static ImageSource? Load(string source)
     {

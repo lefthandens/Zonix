@@ -9,6 +9,9 @@ public interface IAudioMixerService : IDisposable
     /// <summary>Raised on the background audio thread when devices, apps, volumes or mutes change.</summary>
     event Action<MixerSnapshot>? SnapshotChanged;
 
+    /// <summary>Raised on the background audio thread, with a message for the user, when an app could not be moved.</summary>
+    event Action<string>? RoutingFailed;
+
     /// <summary>Latest sound level (0.0 to 1.0) of each app. Safe to read from any thread.</summary>
     IReadOnlyDictionary<AppOnDevice, float> Levels { get; }
 
@@ -20,4 +23,7 @@ public interface IAudioMixerService : IDisposable
     void SetVolume(AppOnDevice app, float volume);
 
     void SetMute(AppOnDevice app, bool isMuted);
+
+    /// <summary>Moves an app to another device. Null means System Default.</summary>
+    void MoveApp(AppOnDevice app, string? deviceId);
 }

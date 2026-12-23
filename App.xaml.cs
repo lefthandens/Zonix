@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using Zonix.Audio;
 using Zonix.Services;
 using Zonix.ViewModels;
@@ -13,7 +13,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        _mixer = new AudioMixerService();
+        _mixer = new AudioMixerService(new AppRoutingService());
         var viewModel = new MainViewModel(_mixer, new AppIconService(), Dispatcher);
         new MainWindow(viewModel).Show();
         _mixer.Start();

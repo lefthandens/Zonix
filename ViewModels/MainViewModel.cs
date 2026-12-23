@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Zonix.Audio;
 using Zonix.Services;
 
@@ -19,6 +21,7 @@ public sealed partial class MainViewModel : ObservableObject
         _icons = icons;
         _dispatcher = dispatcher;
         _mixer.SnapshotChanged += snapshot => _dispatcher.InvokeAsync(() => Apply(snapshot));
+        _mixer.RoutingFailed += message => _dispatcher.InvokeAsync(() => RoutingError = message);
 
         _meterTimer = new DispatcherTimer(DispatcherPriority.Render, dispatcher)
         {
@@ -34,6 +37,27 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial string? StatusMessage { get; private set; } = "Looking for your audio devices…";
 
+    /// <summary>Shown in a bar at the top when an app could not be moved.</summary>
+    [ObservableProperty]
+    public partial string? RoutingError { get; private set; }
+
+    [RelayCommand]
+    private void DismissRoutingError() => RoutingError = null;
+
+    [RelayCommand]
+    private void OpenWindowsMixer()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:apps-volume") { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"Could not open Windows Settings: {ex}");
+            RoutingError = "Windows Settings did not open. Open it yourself: Settings > System > Sound > Volume mixer.";
+        }
+    }
+
     /// <summary>Stops the level meters while the window is minimized.</summary>
     public void SetWindowVisible(bool isVisible)
     {
@@ -43,12 +67,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Apply(MixerSnapshot snapshot)
     {
+        var devices = snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, $"{z.Name} ({z.HardwareName})")).ToList();
         Zones.SyncWith(
             snapshot.Zones,
             vm => vm.DeviceId,
             zone => zone.DeviceId,
             zone => new ZoneViewModel(zone, _mixer, _icons),
-            (vm, zone) => vm.Update(zone));
+            (vm, zone) => vm.Update(zone, devices));
 
         StatusMessage = snapshot.Error
             ?? (Zones.Count == 0 ? "No speakers or headphones found. Connect one and it will appear here." : null);
