@@ -1,0 +1,23 @@
+namespace Zonix.Audio;
+
+/// <summary>
+/// Reads and controls Windows app volumes. All methods return immediately;
+/// the real work happens on a background thread.
+/// </summary>
+public interface IAudioMixerService : IDisposable
+{
+    /// <summary>Raised on the background audio thread when devices, apps, volumes or mutes change.</summary>
+    event Action<MixerSnapshot>? SnapshotChanged;
+
+    /// <summary>Latest sound level (0.0 to 1.0) of each app. Safe to read from any thread.</summary>
+    IReadOnlyDictionary<AppOnDevice, float> Levels { get; }
+
+    /// <summary>Turn off while the window is hidden, to save CPU.</summary>
+    bool MetersEnabled { get; set; }
+
+    void Start();
+
+    void SetVolume(AppOnDevice app, float volume);
+
+    void SetMute(AppOnDevice app, bool isMuted);
+}
