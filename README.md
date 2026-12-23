@@ -32,10 +32,11 @@ Chrome tabs only work while Zonix is running.
 
 ## Chrome tabs
 
-1. In Zonix, choose **Chrome tabs**. Keep it open, because the pairing code is there.
-2. In Chrome, open `chrome://extensions` and turn on **Developer mode**.
-3. Choose **Load unpacked** and pick the `chrome-extension` folder next to `Zonix.exe`.
-4. Follow the three steps on the page that opens.
+In Zonix, choose **Chrome tabs**. A small window with three steps stays on top while you work in Chrome:
+
+1. **Open Chrome**, press Ctrl+V and Enter, and turn on **Developer mode**.
+2. **Copy the folder**. In Chrome, click **Load unpacked**, press Ctrl+V and click **Select Folder**.
+3. **Connect Chrome**. A page opens and connects by itself. Click its two **Allow** buttons.
 
 When a tab needs it, the card says **One click needed**: open that tab and click the Zonix icon in Chrome.
 

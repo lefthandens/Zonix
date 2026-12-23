@@ -36,7 +36,7 @@
 
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <views:ProfileBar Margin="0,0,8,0" DataContext="{Binding Profiles}" />
-            <views:ChromeButton Margin="0,0,8,8" DataContext="{Binding Chrome}" />
+            <Button Content="Chrome tabs" Margin="0,0,8,8" Command="{Binding Chrome.OpenCommand}" />
             <views:OptionsButton Margin="0,0,8,8" DataContext="{Binding Options}" />
             <Button Content="{Binding MuteText}" Margin="0,0,0,8" MinWidth="92" Command="{Binding ToggleMuteCommand}">
                 <Button.Style>

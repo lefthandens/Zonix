@@ -1,8 +1,8 @@
 const element = (id) => document.getElementById(id);
 
 const CONNECTION = {
-  unpaired: ["Connect to Zonix", "Open setup and enter the pairing code from Zonix."],
-  denied: ["Wrong pairing code", "Open setup and enter the code that Zonix shows now."],
+  unpaired: ["Connect to Zonix", "In Zonix, choose “Chrome tabs” and click “Connect Chrome”."],
+  denied: ["Wrong pairing code", "In Zonix, choose “Chrome tabs” and click “Connect Chrome” again."],
   offline: ["Zonix isn't running", "Start Zonix on this PC. Chrome connects by itself within 30 seconds."],
 };
 

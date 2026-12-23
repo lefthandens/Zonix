@@ -21,6 +21,7 @@ public partial class App : Application
     private BrowserLink? _browser;
     private HotkeyService? _hotkeys;
     private TrayIcon? _tray;
+    private ChromeWindow? _chromeSteps;
     private bool _isCrashing;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -53,6 +54,7 @@ public partial class App : Application
         _themes.Attach(window);
         _tray = new TrayIcon(main, window.Open, window.Close);
         window.HiddenInTray += ShowTrayHint;
+        main.Chrome.OpenRequested += () => ShowChromeSteps(main.Chrome);
 
         if (e.Args.Contains(StartupService.TrayArgument))
             main.SetWindowVisible(false);
@@ -73,6 +75,19 @@ public partial class App : Application
         _settings?.Dispose(); // Writes the last change.
         _instance?.Dispose();
         base.OnExit(e);
+    }
+
+    private void ShowChromeSteps(ChromeViewModel chrome)
+    {
+        if (_chromeSteps is null)
+        {
+            _chromeSteps = new ChromeWindow(chrome) { Owner = MainWindow };
+            _chromeSteps.Closed += (_, _) => _chromeSteps = null;
+            _themes!.Attach(_chromeSteps);
+            _chromeSteps.Show();
+        }
+
+        _chromeSteps.Activate();
     }
 
     /// <summary>Only the first time, so you know where the window went.</summary>

@@ -4,7 +4,7 @@ const ALL_SITES = { origins: ["*://*/*"] };
 const CONNECTION = {
   connected: "Connected to Zonix.",
   offline: "Looking for Zonix. Make sure it is running on this PC.",
-  denied: "Zonix did not accept this code. Copy it again from Zonix.",
+  denied: "Zonix did not accept this code. In Zonix, click “Connect Chrome” again.",
   unpaired: "",
 };
 
@@ -37,15 +37,19 @@ async function showDevices() {
   element("devices").textContent = names.length > 0 ? `Found: ${names.join(", ")}` : "";
 }
 
+async function connect(token) {
+  // Clear it first, so entering the same code again also reconnects.
+  await chrome.storage.local.remove("token");
+  await chrome.storage.local.set({ token });
+  element("connection").textContent = "Connecting…";
+};
+
 element("pair").onsubmit = async (event) => {
   event.preventDefault();
   const token = element("token").value.trim();
   if (!token) return;
-  // Clear it first, so entering the same code again also reconnects.
-  await chrome.storage.local.remove("token");
-  await chrome.storage.local.set({ token });
   element("token").value = "";
-  element("connection").textContent = "Connecting…";
+  await connect(token);
 };
 
 element("sites").onclick = async () => {
@@ -66,6 +70,13 @@ element("names").onclick = async () => {
         : "Chrome did not allow it. Choose the icon to the left of the address bar, allow the microphone, and try again.";
   }
 };
+
+// The "Connect Chrome" button in Zonix opens this page with the code in the address. Take it out of sight at once.
+const code = new URLSearchParams(location.hash.slice(1)).get("code");
+if (code) {
+  history.replaceState(null, "", location.pathname);
+  connect(code);
+}
 
 showConnection();
 showSites();
