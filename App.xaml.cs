@@ -9,16 +9,17 @@ public partial class App : Application
 {
     private AudioMixerService? _mixer;
     private ThemeService? _themes;
+    private SettingsStore? _settings;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        var settings = new SettingsStore();
-        _themes = new ThemeService(settings, this);
+        _settings = new SettingsStore();
+        _themes = new ThemeService(_settings, this);
         _mixer = new AudioMixerService(new AppRoutingService());
 
-        var window = new MainWindow(new MainViewModel(_mixer, new AppIconService(), _themes, settings, Dispatcher));
+        var window = new MainWindow(new MainViewModel(_mixer, new AppIconService(), _themes, _settings, Dispatcher));
         _themes.Attach(window);
         window.Show();
         _mixer.Start();
@@ -28,6 +29,7 @@ public partial class App : Application
     {
         _themes?.Dispose();
         _mixer?.Dispose();
+        _settings?.Dispose(); // Writes the last change.
         base.OnExit(e);
     }
 }

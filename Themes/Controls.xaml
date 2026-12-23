@@ -132,7 +132,28 @@
         </Setter>
     </Style>
 
-    <!-- One part of the Windows / Light / Dark switch. -->
+    <Style TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource Accent0Brush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Edge" CornerRadius="6" BorderThickness="1" Padding="6,5"
+                            Background="{DynamicResource ZoneBrush}" BorderBrush="{DynamicResource SecondaryTextBrush}">
+                        <ScrollViewer x:Name="PART_ContentHost" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Edge" Property="BorderBrush" Value="{DynamicResource FocusBrush}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- One part of a switch, such as Windows / Light / Dark or the profiles. -->
     <Style x:Key="SwitchPart" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />

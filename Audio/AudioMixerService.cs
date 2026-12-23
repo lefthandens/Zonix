@@ -46,7 +46,7 @@ public sealed class AudioMixerService : IAudioMixerService
 
     public event Action<MixerSnapshot>? SnapshotChanged;
 
-    public event Action<string>? RoutingFailed;
+    public event Action<RoutingFailure>? RoutingFailed;
 
     public IReadOnlyDictionary<AppOnDevice, float> Levels => _levels;
 
@@ -378,7 +378,10 @@ public sealed class AudioMixerService : IAudioMixerService
         _refreshRequested = true;
 
         if (problem is not null)
-            RoutingFailed?.Invoke($"Couldn't move {source.App.Name}. {problem} You can try it in the Windows volume mixer instead.");
+        {
+            RoutingFailed?.Invoke(new RoutingFailure(app.AppKey, deviceId,
+                $"Couldn't move {source.App.Name}. {problem} You can try it in the Windows volume mixer instead."));
+        }
     }
 
     /// <summary>Asks Windows which device is chosen for each app, so changes made in Windows Settings show up too.</summary>
@@ -595,9 +598,17 @@ public sealed class AudioMixerService : IAudioMixerService
             IsMuted = _volume.Mute;
         });
 
-        public void SetVolume(float volume) => Try(() => _volume.Volume = volume);
+        public void SetVolume(float volume) => Try(() =>
+        {
+            _volume.Volume = volume;
+            Volume = volume; // A move right after this must carry the new volume, not the old one.
+        });
 
-        public void SetMute(bool isMuted) => Try(() => _volume.Mute = isMuted);
+        public void SetMute(bool isMuted) => Try(() =>
+        {
+            _volume.Mute = isMuted;
+            IsMuted = isMuted;
+        });
 
         /// <summary>Windows measures before volume and mute, so apply them here to show what you really hear.</summary>
         public float ReadLevel()

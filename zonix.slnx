@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="zonix.csproj" />
+  <Project Path="Zonix.Tests/Zonix.Tests.csproj" />
 </Solution>

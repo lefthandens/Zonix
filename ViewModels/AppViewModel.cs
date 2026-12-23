@@ -1,6 +1,7 @@
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Zonix.Audio;
+using Zonix.Profiles;
 using Zonix.Services;
 
 namespace Zonix.ViewModels;
@@ -36,7 +37,7 @@ public sealed partial class AppViewModel : ObservableObject
     private static readonly TimeSpan MovingTimeout = TimeSpan.FromSeconds(5);
 
     private readonly FocusAfterMove _focus;
-    private readonly IAudioMixerService _mixer;
+    private readonly ProfileService _profiles;
     private readonly AppOnDevice _target;
     private AppSnapshot _latest;
     private DeviceChoices _devices = new([], null);
@@ -45,10 +46,10 @@ public sealed partial class AppViewModel : ObservableObject
     private DateTime _holdUntil;
     private bool _isApplyingSnapshot;
 
-    public AppViewModel(string deviceId, AppSnapshot snapshot, IAudioMixerService mixer, AppIconService icons, FocusAfterMove focus)
+    public AppViewModel(string deviceId, AppSnapshot snapshot, ProfileService profiles, AppIconService icons, FocusAfterMove focus)
     {
         _focus = focus;
-        _mixer = mixer;
+        _profiles = profiles;
         _latest = snapshot;
         _target = new AppOnDevice(deviceId, snapshot.Key);
         Key = snapshot.Key;
@@ -87,6 +88,10 @@ public sealed partial class AppViewModel : ObservableObject
     [ObservableProperty]
     public partial string? MovingText { get; private set; }
 
+    /// <summary>Shown while the chosen device is disconnected, otherwise null.</summary>
+    [ObservableProperty]
+    public partial string? WaitingText { get; private set; }
+
     [ObservableProperty]
     public partial ImageSource? Icon { get; private set; }
 
@@ -105,6 +110,10 @@ public sealed partial class AppViewModel : ObservableObject
     {
         _latest = snapshot;
         _devices = devices;
+        WaitingText = _profiles.GetAwaitedDevice(Key) is { } awaited ? $"Goes back to {awaited} when it's connected." : null;
+        if (WaitingText is not null)
+            MovingText = null; // It can't move there now.
+
         if (DateTime.UtcNow >= _holdUntil)
             ApplyLatest();
     }
@@ -132,7 +141,7 @@ public sealed partial class AppViewModel : ObservableObject
             return;
 
         _holdUntil = DateTime.UtcNow + UserChangeHold;
-        _mixer.SetVolume(_target, (float)(value / 100));
+        _profiles.SetVolume(_target, Name, (int)Math.Round(value));
     }
 
     partial void OnIsMutedChanged(bool value)
@@ -141,7 +150,7 @@ public sealed partial class AppViewModel : ObservableObject
             return;
 
         _holdUntil = DateTime.UtcNow + UserChangeHold;
-        _mixer.SetMute(_target, value);
+        _profiles.SetMute(_target, Name, value);
     }
 
     partial void OnSelectedDeviceChanged(DeviceOption? value)
@@ -158,7 +167,7 @@ public sealed partial class AppViewModel : ObservableObject
             _movingUntil = DateTime.UtcNow + MovingTimeout;
         }
 
-        _mixer.MoveApp(_target, value.Id);
+        _profiles.MoveApp(_target, Name, new RuleDevice(value.Id, value.Name));
     }
 
     /// <summary>Called when the card is dropped on another zone.</summary>

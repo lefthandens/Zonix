@@ -2,11 +2,12 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Zonix.Audio;
 
 /// <summary>Who an audio session belongs to.</summary>
-public sealed record AppIdentity(string Key, string Name, string? IconSource, bool IsSystemSounds)
+public sealed partial record AppIdentity(string Key, string Name, string? IconSource, bool IsSystemSounds)
 {
     public static readonly AppIdentity SystemSounds = new("system-sounds", "System Sounds", null, true);
 
@@ -59,8 +60,17 @@ public sealed record AppIdentity(string Key, string Name, string? IconSource, bo
         if (string.IsNullOrWhiteSpace(name))
             name = Path.GetFileNameWithoutExtension(path);
 
-        return new AppIdentity(path.ToLowerInvariant(), name, path, false);
+        return new AppIdentity(GetKey(path), name, path, false);
     }
+
+    /// <summary>
+    /// Apps like Discord live in a folder named after their version, such as "app-1.0.9032".
+    /// Leaving the version out means an update doesn't make Zonix forget the app.
+    /// </summary>
+    internal static string GetKey(string path) => VersionFolder().Replace(path.ToLowerInvariant(), @"\app-*\");
+
+    [GeneratedRegex(@"\\app-\d[\d.]*\\")]
+    private static partial Regex VersionFolder();
 
     private static AppIdentity? GetPackagedApp(SafeProcessHandle process)
     {

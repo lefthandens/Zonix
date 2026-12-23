@@ -22,7 +22,11 @@ public sealed record ZoneSnapshot(
     string Name,
     string HardwareName,
     bool IsDefault,
-    IReadOnlyList<AppSnapshot> Apps);
+    IReadOnlyList<AppSnapshot> Apps)
+{
+    /// <summary>The name Windows shows, such as "Speakers (Realtek(R) Audio)".</summary>
+    public string FullName => $"{Name} ({HardwareName})";
+}
 
 /// <summary>Everything the mixer knows at one moment. It never changes after it is created.</summary>
 /// <param name="Error">A message for the user when Windows audio could not be read; otherwise null.</param>
@@ -36,6 +40,11 @@ public sealed record MixerSnapshot(IReadOnlyList<ZoneSnapshot> Zones, string? Er
             pair.First with { Apps = pair.Second.Apps } == pair.Second
             && pair.First.Apps.SequenceEqual(pair.Second.Apps));
 }
+
+/// <summary>An app that could not be moved.</summary>
+/// <param name="DeviceId">Where it should have gone. Null means System Default.</param>
+/// <param name="Message">An explanation for the user.</param>
+public sealed record RoutingFailure(string AppKey, string? DeviceId, string Message);
 
 /// <summary>Identifies one app on one device.</summary>
 public readonly record struct AppOnDevice(string DeviceId, string AppKey);

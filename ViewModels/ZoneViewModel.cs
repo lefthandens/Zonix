@@ -2,13 +2,14 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Zonix.Audio;
+using Zonix.Profiles;
 using Zonix.Services;
 
 namespace Zonix.ViewModels;
 
 /// <summary>One output device and its app cards.</summary>
 public sealed partial class ZoneViewModel(
-    ZoneSnapshot snapshot, int colorIndex, IAudioMixerService mixer, AppIconService icons, FocusAfterMove focus)
+    ZoneSnapshot snapshot, int colorIndex, ProfileService profiles, AppIconService icons, FocusAfterMove focus)
     : ObservableObject
 {
     /// <summary>How many zone colors the themes have: Accent0 to Accent4.</summary>
@@ -45,7 +46,7 @@ public sealed partial class ZoneViewModel(
             latest.Apps,
             vm => vm.Key,
             app => app.Key,
-            app => new AppViewModel(DeviceId, app, mixer, icons, focus),
+            app => new AppViewModel(DeviceId, app, profiles, icons, focus),
             (vm, app) => vm.Update(app, devices));
         HasNoApps = Apps.All(app => app.IsSystemSounds);
     }

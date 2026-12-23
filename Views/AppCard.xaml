@@ -77,6 +77,18 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12" Text="{Binding WaitingText}"
+                           Foreground="{DynamicResource SecondaryTextBrush}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding WaitingText}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12" Text="{Binding MovingText}"
                            Foreground="{DynamicResource SecondaryTextBrush}">
                     <TextBlock.Style>

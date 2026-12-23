@@ -13,6 +13,15 @@
     <Description>Every sound in its zone.</Description>
   </PropertyGroup>
 
+  <!-- The test project lives in a subfolder and builds separately. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Zonix.Tests\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Zonix.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- Pinned: Windows Smart App Control blocks the newer 3.x files, which are unsigned and less known. -->

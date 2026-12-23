@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Zonix.Audio;
+using Zonix.Profiles;
 using Zonix.Services;
 
 namespace Zonix.ViewModels;
@@ -14,9 +15,11 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly AppIconService _icons;
     private readonly ThemeService _themes;
     private readonly SettingsStore _settings;
+    private readonly ProfileService _profiles;
     private readonly FocusAfterMove _focus = new();
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _meterTimer;
+    private MixerSnapshot _snapshot = new([], null);
 
     public MainViewModel(IAudioMixerService mixer, AppIconService icons, ThemeService themes, SettingsStore settings, Dispatcher dispatcher)
     {
@@ -24,9 +27,16 @@ public sealed partial class MainViewModel : ObservableObject
         _icons = icons;
         _themes = themes;
         _settings = settings;
+        _profiles = new ProfileService(mixer, settings);
+        _profiles.Changed += RefreshCards;
+        Profiles = new ProfilesViewModel(_profiles);
         _dispatcher = dispatcher;
         _mixer.SnapshotChanged += snapshot => _dispatcher.InvokeAsync(() => Apply(snapshot));
-        _mixer.RoutingFailed += message => _dispatcher.InvokeAsync(() => RoutingError = message);
+        _mixer.RoutingFailed += failure => _dispatcher.InvokeAsync(() =>
+        {
+            _profiles.ForgetFailedMove(failure.AppKey, failure.DeviceId);
+            RoutingError = failure.Message;
+        });
 
         _meterTimer = new DispatcherTimer(DispatcherPriority.Render, dispatcher)
         {
@@ -37,6 +47,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<ZoneViewModel> Zones { get; } = [];
+
+    public ProfilesViewModel Profiles { get; }
 
     public AppTheme Theme
     {
@@ -82,14 +94,22 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Apply(MixerSnapshot snapshot)
     {
+        _snapshot = snapshot;
+        _profiles.Update(snapshot);
+        RefreshCards();
+    }
+
+    private void RefreshCards()
+    {
+        var snapshot = _snapshot;
         var devices = new DeviceChoices(
-            snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, $"{z.Name} ({z.HardwareName})")).ToList(),
+            snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName)).ToList(),
             snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
         Zones.SyncWith(
             snapshot.Zones,
             vm => vm.DeviceId,
             zone => zone.DeviceId,
-            zone => new ZoneViewModel(zone, GetZoneColor(zone.DeviceId), _mixer, _icons, _focus),
+            zone => new ZoneViewModel(zone, GetZoneColor(zone.DeviceId), _profiles, _icons, _focus),
             (vm, zone) => vm.Update(zone, devices));
 
         StatusMessage = snapshot.Error

@@ -17,7 +17,7 @@
         UseLayoutRounding="True">
 
     <DockPanel Margin="20,12,20,20">
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16" LastChildFill="False">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="False">
             <Border DockPanel.Dock="Right" Padding="3" CornerRadius="8" Background="{DynamicResource TrackBrush}">
                 <StackPanel Orientation="Horizontal" AutomationProperties.Name="Color mode"
                             KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Once">
@@ -32,6 +32,8 @@
             <TextBlock Text="Every sound in its zone" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource SecondaryTextBrush}" />
         </DockPanel>
+
+        <views:ProfileBar DockPanel.Dock="Top" Margin="0,0,0,8" DataContext="{Binding Profiles}" />
 
         <Border DockPanel.Dock="Top" Margin="0,0,0,16" Padding="14,10" CornerRadius="8"
                 Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1">
