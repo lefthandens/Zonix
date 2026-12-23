@@ -40,6 +40,11 @@ public interface ISoundPlayer : IDisposable
 
     /// <summary>Changes a sound that is playing. Without looping, it plays to its end and stops.</summary>
     void SetLooping(string soundId, bool isLooping);
+
+    /// <summary>Also plays every next sound on this device, for people in voice chat.</summary>
+    /// <param name="deviceId">A virtual device, or null for nobody.</param>
+    /// <param name="volume">0.0 to 1.0, on top of the volume of each sound.</param>
+    void SetVoiceChat(string? deviceId, float volume);
 }
 
 /// <summary>
@@ -59,6 +64,8 @@ public sealed class SoundPlayer : ISoundPlayer
     private readonly List<Channel> _channels = [];
 
     private IReadOnlySet<string> _playing = new HashSet<string>();
+    private string? _voiceChatId;
+    private float _voiceChatVolume = 1;
     private volatile bool _devicesChanged;
     private volatile bool _stopping;
 
@@ -90,6 +97,22 @@ public sealed class SoundPlayer : ISoundPlayer
         if (voice.Source is SoundFile file)
             file.IsLooping = isLooping;
     }));
+
+    public void SetVoiceChat(string? deviceId, float volume) => Request(() =>
+    {
+        _voiceChatVolume = Math.Clamp(volume, 0, 1);
+        foreach (var channel in _channels.Where(channel => channel.IsVoiceChat))
+        {
+            foreach (var voice in channel.Voices)
+            {
+                voice.Gain = _voiceChatVolume;
+                if (channel.DeviceId != deviceId)
+                    voice.Stop();
+            }
+        }
+
+        _voiceChatId = deviceId;
+    });
 
     public void Dispose()
     {
@@ -146,6 +169,38 @@ public sealed class SoundPlayer : ISoundPlayer
     {
         ForEachVoice(soundId, voice => voice.Stop());
 
+        string? playedOn;
+        try
+        {
+            playedOn = AddVoice(soundId, path, options, options.DeviceId, isVoiceChat: false);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Could not play a sound: {ex}");
+            Failed?.Invoke(ex is UnreadableSoundException
+                ? new SoundFailure(soundId, File.Exists(path) ? "can't be read. The file may be damaged." : "can't play, because its file is missing.")
+                : new SoundFailure(null, ExplainOutput(ex)));
+            return;
+        }
+
+        // When you already hear it on the virtual device, others do too. Twice would only be louder.
+        if (_voiceChatId is null || _voiceChatId == playedOn)
+            return;
+
+        try
+        {
+            AddVoice(soundId, path, options, _voiceChatId, isVoiceChat: true);
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning($"Could not send a sound to voice chat: {ex}");
+            Failed?.Invoke(new SoundFailure(null, "Friends can't hear your sounds right now. The virtual device is missing, or another app uses it alone."));
+        }
+    }
+
+    /// <summary>Returns the ID of the device it plays on.</summary>
+    private string? AddVoice(string soundId, string path, PlayOptions options, string? deviceId, bool isVoiceChat)
+    {
         SoundFile file;
         try
         {
@@ -153,39 +208,37 @@ public sealed class SoundPlayer : ISoundPlayer
         }
         catch (Exception ex)
         {
-            Trace.TraceWarning($"Could not open a sound: {ex}");
-            Failed?.Invoke(new SoundFailure(
-                soundId, File.Exists(path) ? "can't be read. The file may be damaged." : "can't play, because its file is missing."));
-            return;
+            throw new UnreadableSoundException(ex);
         }
 
         file.IsLooping = options.IsLooping;
-        var voice = new SoundVoice(soundId, file, Math.Clamp(options.Volume, 0, 1), () => _wake.Set());
+        var voice = new SoundVoice(
+            soundId, file, Math.Clamp(options.Volume, 0, 1), () => _wake.Set(), isVoiceChat ? _voiceChatVolume : 1);
         try
         {
-            FindChannel(options.DeviceId).Add(voice);
+            var channel = FindChannel(deviceId, isVoiceChat);
+            channel.Add(voice);
+            return channel.Output?.DeviceId;
         }
-        catch (Exception ex)
+        catch
         {
             voice.Dispose();
-            Trace.TraceWarning($"Could not open the output for a sound: {ex}");
-            Failed?.Invoke(new SoundFailure(null, ExplainOutput(ex)));
+            throw;
         }
     }
-
-    private Channel FindChannel(string? deviceId)
+    private Channel FindChannel(string? deviceId, bool isVoiceChat)
     {
-        if (_channels.Find(channel => channel.DeviceId == deviceId) is { } open)
+        if (_channels.Find(channel => channel.DeviceId == deviceId && channel.IsVoiceChat == isVoiceChat) is { } open)
             return open;
 
-        var added = new Channel(deviceId);
+        var added = new Channel(deviceId, isVoiceChat);
         try
         {
             added.Output = OpenOutput(added);
         }
-        catch (NoOutputException) when (deviceId is not null)
+        catch (NoOutputException) when (deviceId is not null && !isVoiceChat)
         {
-            return FindChannel(null); // It was disconnected a moment ago.
+            return FindChannel(null, false); // It was disconnected a moment ago.
         }
 
         _channels.Add(added);
@@ -307,12 +360,17 @@ public sealed class SoundPlayer : ISoundPlayer
         return wanted is null ? throw new NoOutputException() : new Output(wanted, channel.Mixer, () => _wake.Set());
     }
 
+    private sealed class UnreadableSoundException(Exception problem) : Exception("The sound can't be read.", problem);
+
     private sealed class NoOutputException() : Exception("The output device is not connected.");
 
     /// <summary>The sounds that play on one device, or on the Windows default for a null ID.</summary>
-    private sealed class Channel(string? deviceId) : IDisposable
+    private sealed class Channel(string? deviceId, bool isVoiceChat) : IDisposable
     {
         public string? DeviceId { get; } = deviceId;
+
+        /// <summary>True for the copy that others hear.</summary>
+        public bool IsVoiceChat { get; } = isVoiceChat;
 
         public MixingSampleProvider Mixer { get; } =
             new(WaveFormat.CreateIeeeFloatWaveFormat(SoundFile.SampleRate, 2)) { ReadFully = true };

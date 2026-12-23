@@ -44,6 +44,13 @@ public sealed class AppSettings
 
     /// <summary>The virtual device that gets your voice. Null means the first one found.</summary>
     public RuleDevice? VirtualOutput { get; set; }
+
+    /// <summary>Play SoundDeck sounds into the virtual microphone too.</summary>
+    public bool SendsSounds { get; set; }
+
+    /// <summary>How loud others hear those sounds, 0 to 100.</summary>
+    public int SentSoundVolume { get; set; } = 100;
+
     /// <summary>The Chrome extension must know this code before Zonix listens to it.</summary>
     public string BrowserPairingCode { get; set; } = "";
 
@@ -62,6 +69,7 @@ public sealed class AppSettings
     {
         ZoneColors ??= [];
         MutedByZonix ??= [];
+        SentSoundVolume = Math.Clamp(SentSoundVolume, 0, 100);
         if (string.IsNullOrWhiteSpace(VirtualOutput?.Id) || string.IsNullOrWhiteSpace(VirtualOutput.Name))
             VirtualOutput = null;
         Profiles = (Profiles ?? [])

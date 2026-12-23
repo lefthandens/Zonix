@@ -44,16 +44,20 @@ public sealed partial class SoundDeckViewModel : ObservableObject
     private readonly ISoundPlayer _player;
     private readonly IFilePicker _picker;
     private readonly IHotkeyService _hotkeys;
+    private readonly SettingsStore _settings;
+    private VoiceChat _voiceChat = new(null, false, false);
     private List<(Sound Sound, string Name, Hotkey Hotkey)> _appliedHotkeys = [];
     private IReadOnlySet<string> _playing = new HashSet<string>();
 
     public SoundDeckViewModel(
-        SoundLibrary library, ISoundPlayer player, IFilePicker picker, IHotkeyService hotkeys, Dispatcher dispatcher)
+        SoundLibrary library, ISoundPlayer player, IFilePicker picker, IHotkeyService hotkeys,
+        SettingsStore settings, Dispatcher dispatcher)
     {
         _library = library;
         _player = player;
         _picker = picker;
         _hotkeys = hotkeys;
+        _settings = settings;
         _hotkeys.Registered += ShowTaken;
         _library.Changed += Refresh;
         _player.PlayingChanged += playing => dispatcher.InvokeAsync(() => ShowPlaying(playing));
@@ -168,6 +172,61 @@ public sealed partial class SoundDeckViewModel : ObservableObject
 
         tile.HotkeyProblem = null;
         _library.SetHotkey(tile.Sound, hotkey);
+    }
+
+    /// <summary>False without a virtual device. Nothing can reach voice chat then.</summary>
+    public bool CanSend => _voiceChat.OutputId is not null;
+
+    /// <summary>Friends in voice chat hear the sounds too.</summary>
+    public bool IsSending
+    {
+        get => CanSend && _settings.Current.SendsSounds;
+        set
+        {
+            _settings.Current.SendsSounds = value;
+            _settings.Save();
+            UpdateSending();
+        }
+    }
+
+    /// <summary>How loud friends hear the sounds, 0 to 100.</summary>
+    public double SentVolume
+    {
+        get => _settings.Current.SentSoundVolume;
+        set
+        {
+            _settings.Current.SentSoundVolume = (int)Math.Round(value);
+            _settings.Save();
+            UpdateSending();
+        }
+    }
+
+    public string SendingText =>
+        !CanSend ? "This needs a virtual microphone. Open MicZone to see how to get one."
+        : !IsSending ? "Only you hear the sounds."
+        : !_voiceChat.IsVoiceSent ? "Friends hear your sounds, but not your voice. Turn on \"Send my voice to a virtual microphone\" in MicZone."
+        : "Friends hear your voice and your sounds, also while you are muted in Zonix. Use headphones, or your microphone picks the sounds up again.";
+
+    /// <summary>Shown when friends could hear themselves, otherwise null.</summary>
+    public string? EchoWarning => IsSending && _voiceChat.HasEcho
+        ? "Friends may hear themselves. Open MicZone to see how to fix it."
+        : null;
+
+    /// <summary>Call when the virtual microphone changes.</summary>
+    public void SetVoiceChat(VoiceChat voiceChat)
+    {
+        _voiceChat = voiceChat;
+        UpdateSending();
+    }
+
+    private void UpdateSending()
+    {
+        _player.SetVoiceChat(IsSending ? _voiceChat.OutputId : null, (float)(SentVolume / 100));
+        OnPropertyChanged(nameof(CanSend));
+        OnPropertyChanged(nameof(IsSending));
+        OnPropertyChanged(nameof(SentVolume));
+        OnPropertyChanged(nameof(SendingText));
+        OnPropertyChanged(nameof(EchoWarning));
     }
 
     /// <summary>Call when the page appears. A file may have gone missing since the last time.</summary>

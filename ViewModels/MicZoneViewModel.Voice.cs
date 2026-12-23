@@ -10,6 +10,12 @@ namespace Zonix.ViewModels;
 
 public sealed record TalkOption(TalkMode Mode, string Name);
 
+/// <summary>What SoundDeck must know to play sounds for others.</summary>
+/// <param name="OutputId">The virtual device, or null when there is none.</param>
+/// <param name="IsVoiceSent">True when your voice goes to the same place.</param>
+/// <param name="HasEcho">True when Windows itself plays into a virtual device.</param>
+public sealed record VoiceChat(string? OutputId, bool IsVoiceSent, bool HasEcho);
+
 /// <summary>Push-to-talk and the virtual microphone.</summary>
 public sealed partial class MicZoneViewModel
 {
@@ -17,6 +23,7 @@ public sealed partial class MicZoneViewModel
 
     private VoiceStatus _voiceStatus = new(false, null, null);
     private Hotkey? _reservedKey;
+    private bool _hasEcho;
 
     // ---- Push-to-talk ----
 
@@ -117,6 +124,13 @@ public sealed partial class MicZoneViewModel
     [ObservableProperty]
     public partial string? SendingProblem { get; private set; }
 
+    /// <summary>Shown when others could hear themselves, otherwise null.</summary>
+    [ObservableProperty]
+    public partial string? EchoWarning { get; private set; }
+
+    [ObservableProperty]
+    public partial VoiceChat VoiceChat { get; private set; } = new(null, false, false);
+
     public bool SuppressesNoise
     {
         get => Mic.SuppressesNoise;
@@ -146,13 +160,18 @@ public sealed partial class MicZoneViewModel
     [ObservableProperty]
     public partial string? GateText { get; private set; }
 
-    /// <summary>Call when outputs come or go.</summary>
-    public void SetOutputs(IReadOnlyList<DeviceOption> outputs)
+    /// <summary>Call when outputs come, go or become the default.</summary>
+    /// <param name="hasEcho">True when Windows uses a virtual device as the default for sound or calls.</param>
+    public void SetOutputs(IReadOnlyList<DeviceOption> outputs, bool hasEcho = false)
     {
-        var found = outputs.Where(output => VirtualDevice.IsVirtual(output.Name)).ToList();
-        if (found.SequenceEqual(VirtualOutputs))
+        // VB-CABLE has a second input for 16 channels. The normal one goes first.
+        var found = outputs.Where(output => VirtualDevice.IsVirtual(output.Name))
+            .OrderBy(output => output.Name.Contains("16 Ch", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (hasEcho == _hasEcho && found.SequenceEqual(VirtualOutputs))
             return;
 
+        _hasEcho = hasEcho;
         _isApplyingState = true;
         VirtualOutputs = found;
         _isApplyingState = false;
@@ -206,6 +225,10 @@ public sealed partial class MicZoneViewModel
             : _voice.Route is null ? null
             : _voiceStatus.Problem;
         NoiseProblem = isRunning ? _voiceStatus.NoiseProblem : null;
+        EchoWarning = _hasEcho
+            ? "Windows uses the virtual cable as your default output, so friends can hear themselves and all your other sound. Choose your speakers or headset in the Windows sound settings, also for calls."
+            : null;
+        VoiceChat = new VoiceChat(output?.Id, _voice.Route is not null, _hasEcho);
         ShowGate();
     }
 

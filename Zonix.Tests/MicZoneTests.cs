@@ -374,6 +374,20 @@ public sealed class MicZoneTests : IDisposable
     }
 
     [Fact]
+    public void The_normal_cable_is_used_and_echo_is_reported()
+    {
+        Show(Array, Cable);
+        _page.SetOutputs([new("16", "CABLE In 16 Ch (VB-Audio Virtual Cable)"), new("c", "CABLE Input (VB-Audio Virtual Cable)")]);
+        Assert.Equal(new VoiceChat("c", false, false), _page.VoiceChat);
+        Assert.Null(_page.EchoWarning);
+
+        _page.IsSending = true;
+        _page.SetOutputs(_page.VirtualOutputs, hasEcho: true);
+        Assert.Equal(new VoiceChat("c", true, true), _page.VoiceChat);
+        Assert.NotNull(_page.EchoWarning);
+    }
+
+    [Fact]
     public void A_virtual_microphone_never_hears_itself()
     {
         Show(Array, Cable);

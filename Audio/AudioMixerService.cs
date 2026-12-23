@@ -164,6 +164,7 @@ public sealed class AudioMixerService : IAudioMixerService
                 }
 
                 device.IsDefault = endpoint.IsDefault;
+                device.IsCallDefault = endpoint.IsCallDefault;
                 device.RefreshSessions();
                 found.Add(endpoint.Id);
             }
@@ -233,7 +234,7 @@ public sealed class AudioMixerService : IAudioMixerService
                 .ThenBy(a => a.Key)
                 .ToList();
 
-            zones.Add(new ZoneSnapshot(device.Id, device.Name, device.HardwareName, device.IsDefault, apps, device.IsMuted));
+            zones.Add(new ZoneSnapshot(device.Id, device.Name, device.HardwareName, device.IsDefault, apps, device.IsMuted, device.IsCallDefault));
         }
 
         return new MixerSnapshot(zones, null);
@@ -489,6 +490,8 @@ public sealed class AudioMixerService : IAudioMixerService
         public string Name { get; }
         public string HardwareName { get; }
         public bool IsDefault { get; set; }
+
+        public bool IsCallDefault { get; set; }
         public bool IsMuted { get; private set; }
         public IReadOnlyCollection<Session> Sessions => _sessions.Values;
 

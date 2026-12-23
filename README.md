@@ -54,13 +54,16 @@ key, for example V. Your microphone is then muted for every app until you use th
   stays muted until you start Zonix again or unmute it in Windows.
 - In a game that runs as administrator, Zonix may not see the key.
 
-### Noise reduction
+### Virtual microphone
 
-Zonix can remove steady background noise, such as fans, and silence you while you don't speak. Windows doesn't let
-Zonix change what other apps hear from your real microphone, so this needs a virtual one:
+Zonix can remove steady background noise, such as fans, silence you while you don't speak, and let friends hear your
+SoundDeck sounds. Windows doesn't let Zonix change what other apps hear from your real microphone, so this needs a
+virtual one:
 
-1. Install [VB-CABLE](https://vb-audio.com/Cable/). It is free, comes from VB-Audio and isn't part of Zonix. Restart your PC.
-2. If Windows made it your default device, choose your own speakers and microphone again in the Windows sound settings.
+1. Download [VB-CABLE](https://vb-audio.com/Cable/). It is donationware from VB-Audio and isn't part of Zonix. Unzip it,
+   right-click `VBCABLE_Setup_x64.exe`, choose **Run as administrator**, then restart your PC.
+2. If Windows made it your default device, choose your own speakers and microphone again in the Windows sound settings,
+   also for calls. Otherwise friends hear themselves.
 3. In MicZone, turn on **Send my voice to a virtual microphone**, and choose what to clean.
 4. In Discord or your game, choose **CABLE Output** as the microphone. If your voice sounds strange, turn off the noise
    suppression of that app.
@@ -87,7 +90,24 @@ Choose **SoundDeck** at the top for a board of sound buttons.
 
 Zonix keeps its own copy of each sound, so you can move or delete the original. Several sounds can play at once, each on
 its own device. If that device is disconnected while a sound plays, the sound stops. Until the device is back, the sound
-plays on the Windows default. Zonix doesn't send sounds to voice chat.
+plays on the Windows default.
+
+### Sounds in voice chat
+
+Set up the [virtual microphone](#virtual-microphone) first. Then turn on **Friends in voice chat hear my sounds** in
+SoundDeck. You hear each sound as usual, and friends hear it too, as loud as you choose under **How loud**.
+
+In Discord, open **User Settings > Voice & Video**:
+
+1. Choose **CABLE Output** as the input device, and your own headset or speakers as the output device. Don't use
+   **Default** there.
+2. Turn off noise suppression, echo cancellation and automatic gain control. They take your sounds for noise.
+3. If friends miss the start of sounds, set the input sensitivity yourself, lower than now.
+
+- Mute and push-to-talk in Zonix only stop your voice. To silence the sounds too, mute yourself in Discord.
+- With push-to-talk in Discord itself, friends hear sounds only while you hold that key.
+- Use headphones. With speakers, your microphone picks up the sounds, and your friends, again.
+- A sound that already plays when you turn this on is heard from the next time you play it.
 
 **A single key such as F6 stops working in games and other apps while Zonix runs.** It also doesn't react while you hold
 Ctrl, Alt or Shift. F12 alone can't be used, because Windows keeps it.

@@ -59,6 +59,21 @@
             </Button>
         </WrapPanel>
 
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <WrapPanel>
+                <CheckBox Content="Friends in voice chat hear my sounds" Margin="0,0,20,0" VerticalAlignment="Center"
+                          IsChecked="{Binding IsSending}" IsEnabled="{Binding CanSend}" />
+                <StackPanel Orientation="Horizontal" Visibility="{Binding IsSending, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="How loud" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource SecondaryTextBrush}" />
+                    <controls:VolumeSlider Width="150" VerticalAlignment="Center" Value="{Binding SentVolume}"
+                                           controls:Accent.Brush="{DynamicResource Accent0Brush}" AutomationProperties.Name="How loud friends hear the sounds" />
+                </StackPanel>
+            </WrapPanel>
+            <TextBlock Text="{Binding SendingText}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+            <TextBlock Text="{Binding EchoWarning, TargetNullValue=''}" Style="{StaticResource Problem}" />
+        </StackPanel>
+
         <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="14,10" CornerRadius="8"
                 Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1">
             <Border.Style>

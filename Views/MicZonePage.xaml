@@ -128,7 +128,7 @@
 
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="Noise reduction" Style="{StaticResource Heading}" />
+                        <TextBlock Text="Virtual microphone" Style="{StaticResource Heading}" />
                         <StackPanel Visibility="{Binding HasVirtualOutput, Converter={StaticResource BoolToVisibility}}">
                             <CheckBox Content="Send my voice to a virtual microphone" IsChecked="{Binding IsSending}" />
                             <ComboBox Margin="0,10,0,0" ItemsSource="{Binding VirtualOutputs}" SelectedItem="{Binding SelectedOutput}"
@@ -141,6 +141,7 @@
                             </ComboBox>
                             <TextBlock Text="{Binding SendingText, TargetNullValue=''}" Margin="0,8,0,0" Style="{StaticResource Note}" />
                             <TextBlock Text="{Binding SendingProblem, TargetNullValue=''}" Style="{StaticResource Problem}" />
+                            <TextBlock Text="{Binding EchoWarning, TargetNullValue=''}" Style="{StaticResource Problem}" />
                             <StackPanel Margin="0,14,0,0" IsEnabled="{Binding IsSending}">
                                 <CheckBox Content="Remove background noise, such as fans" IsChecked="{Binding SuppressesNoise}" />
                                 <TextBlock Text="{Binding NoiseProblem, TargetNullValue=''}" Style="{StaticResource Problem}" />
@@ -166,10 +167,10 @@
                                 </Style>
                             </StackPanel.Style>
                             <TextBlock TextWrapping="Wrap"
-                                       Text="Zonix can remove background noise and silence you while you don't speak. Other apps can only hear that through a virtual microphone, and none is installed." />
+                                       Text="Zonix can remove background noise, silence you while you don't speak, and let friends hear your SoundDeck sounds. Other apps can only hear that through a virtual microphone, and none is installed." />
                             <Button Content="Open the VB-CABLE website" HorizontalAlignment="Left" Margin="0,10,0,0" Command="{Binding OpenCablePageCommand}" />
                             <TextBlock Margin="0,8,0,0" Style="{StaticResource Note}"
-                                       Text="VB-CABLE is a free virtual microphone from VB-Audio, not part of Zonix. Install it and restart your PC. The settings then appear here. If Windows made it your default, choose your own devices again in the Windows sound settings." />
+                                       Text="VB-CABLE is a free virtual microphone from VB-Audio, not part of Zonix. Unzip the download, right-click VBCABLE_Setup_x64.exe, choose Run as administrator, and restart your PC. The settings then appear here. If Windows made it your default, choose your own devices again in the Windows sound settings." />
                         </StackPanel>
                     </StackPanel>
                 </Border>

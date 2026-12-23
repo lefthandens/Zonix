@@ -51,7 +51,12 @@ public sealed partial class MainViewModel : ObservableObject
         Chrome = new ChromeViewModel(browser, dispatcher);
         MicZone = new MicZoneViewModel(microphones, talk, voice, hotkeys, settings, dispatcher);
         _profiles.Changed += MicZone.UpdateProfile;
-        SoundDeck = new SoundDeckViewModel(sounds, player, new FilePicker(), hotkeys, dispatcher);
+        SoundDeck = new SoundDeckViewModel(sounds, player, new FilePicker(), hotkeys, settings, dispatcher);
+        MicZone.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MicZoneViewModel.VoiceChat))
+                SoundDeck.SetVoiceChat(MicZone.VoiceChat);
+        };
         Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute, player.StopAll);
         _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
         {
@@ -183,7 +188,8 @@ public sealed partial class MainViewModel : ObservableObject
             snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName)).ToList(),
             snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
         SoundDeck.SetDevices(devices.Devices);
-        MicZone.SetOutputs(devices.Devices);
+        MicZone.SetOutputs(devices.Devices, snapshot.Zones.Any(zone =>
+            (zone.IsDefault || zone.IsCallDefault) && VirtualDevice.IsVirtual(zone.FullName)));
         Zones.SyncWith(
             snapshot.Zones,
             vm => vm.DeviceId,

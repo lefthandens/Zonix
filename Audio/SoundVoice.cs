@@ -3,11 +3,13 @@ using NAudio.Wave;
 namespace Zonix.Audio;
 
 /// <summary>One sound that is playing. Changes volume and stops without clicks.</summary>
+/// <param name="gain">Multiplies the volume, for sounds that others hear softer than you do.</param>
 /// <param name="ended">Called on the playback thread when it is over.</param>
-internal sealed class SoundVoice(string soundId, ISampleProvider source, float volume, Action ended) : ISampleProvider, IDisposable
+internal sealed class SoundVoice(string soundId, ISampleProvider source, float volume, Action ended, float gain = 1) : ISampleProvider, IDisposable
 {
-    private float _current = volume;
+    private float _current = volume * gain;
     private volatile float _volume = volume;
+    private volatile float _gain = gain;
     private volatile bool _isStopping;
     private volatile bool _isOver;
 
@@ -18,6 +20,8 @@ internal sealed class SoundVoice(string soundId, ISampleProvider source, float v
     public WaveFormat WaveFormat => source.WaveFormat;
 
     public float Volume { get => _volume; set => _volume = value; }
+
+    public float Gain { get => _gain; set => _gain = value; }
 
     public bool IsStopping => _isStopping;
 
@@ -48,7 +52,7 @@ internal sealed class SoundVoice(string soundId, ISampleProvider source, float v
         }
 
         // Go to the new volume little by little. A sudden jump would click.
-        var target = isLast ? 0 : _volume;
+        var target = isLast ? 0 : _volume * _gain;
         var step = read == 0 ? 0 : (target - _current) / read;
         for (var i = 0; i < read; i++)
             buffer[offset + i] *= _current += step;

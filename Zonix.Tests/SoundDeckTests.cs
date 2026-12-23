@@ -55,6 +55,18 @@ public sealed class SoundVoiceTests
     }
 
     [Fact]
+    public void Others_can_hear_it_softer()
+    {
+        var voice = new SoundVoice("a", new Ones(1000), 0.5f, () => { }, gain: 0.5f);
+        var buffer = new float[4];
+        voice.Read(buffer, 0, 4);
+        Assert.All(buffer, sample => Assert.Equal(0.25f, sample));
+        voice.Volume = 1; // Your own change counts for both.
+        voice.Read(buffer, 0, 4);
+        Assert.Equal(0.5f, buffer[3]);
+    }
+
+    [Fact]
     public void Stopping_fades_out_instead_of_clicking()
     {
         var voice = new SoundVoice("a", new Ones(1000), 1, () => { });
@@ -93,18 +105,21 @@ public sealed class SoundDeckTests : IDisposable
     private readonly FakePlayer _player = new();
     private readonly FakePicker _picker = new();
     private readonly FakeHotkeys _hotkeys = new();
+    private readonly SettingsStore _settings;
     private readonly SoundDeckViewModel _deck;
 
     public SoundDeckTests()
     {
         _store = new SoundDeckStore(_folder.FullName);
+        _settings = new SettingsStore(_folder.FullName);
         _library = new SoundLibrary(_store, Path.Combine(_folder.FullName, "Sounds"));
-        _deck = new SoundDeckViewModel(_library, _player, _picker, _hotkeys, Dispatcher.CurrentDispatcher);
+        _deck = new SoundDeckViewModel(_library, _player, _picker, _hotkeys, _settings, Dispatcher.CurrentDispatcher);
     }
 
     public void Dispose()
     {
         _store.Dispose();
+        _settings.Dispose();
         _folder.Dispose();
     }
 
@@ -390,6 +405,32 @@ public sealed class SoundDeckTests : IDisposable
     }
 
     [Fact]
+    public void Sounds_go_to_voice_chat_only_when_you_turn_it_on()
+    {
+        _deck.IsSending = true;
+        Assert.False(_deck.IsSending); // There is no virtual device.
+        Assert.Null(_player.VoiceChat);
+        _deck.IsSending = false;
+
+        _deck.SetVoiceChat(new VoiceChat("cable", true, false));
+        Assert.True(_deck.CanSend);
+        Assert.Null(_player.VoiceChat);
+
+        _deck.IsSending = true;
+        _deck.SentVolume = 40;
+        Assert.Equal("cable 40", _player.VoiceChat);
+        Assert.Contains("your voice and your sounds", _deck.SendingText);
+
+        _deck.SetVoiceChat(new VoiceChat("cable", false, true));
+        Assert.Contains("but not your voice", _deck.SendingText);
+        Assert.NotNull(_deck.EchoWarning);
+
+        _deck.SetVoiceChat(new VoiceChat(null, false, false)); // The cable is gone.
+        Assert.Null(_player.VoiceChat);
+        Assert.True(_settings.Current.SendsSounds); // It goes on when the cable is back.
+    }
+
+    [Fact]
     public void A_file_edited_by_hand_is_repaired_and_can_never_point_outside_the_folder()
     {
         using var folder = new TempFolder();
@@ -430,6 +471,8 @@ public sealed class SoundDeckTests : IDisposable
         public void Stop(string soundId) => _requests.Add(("stop", soundId, ""));
         public void StopAll() => _requests.Add(("stop all", "", ""));
         public void SetVolume(string soundId, float volume) => _requests.Add(("volume", soundId, $" {volume * 100:0}"));
+        public string? VoiceChat { get; private set; }
+        public void SetVoiceChat(string? deviceId, float volume) => VoiceChat = deviceId is null ? null : $"{deviceId} {volume * 100:0}";
         public void Dispose() { }
 
         public string[] Take(SoundLibrary library)
