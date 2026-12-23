@@ -25,6 +25,8 @@ public sealed class AudioMixerService : IAudioMixerService
     private readonly ConcurrentDictionary<AppOnDevice, float> _volumeRequests = new();
     private readonly ConcurrentDictionary<AppOnDevice, bool> _muteRequests = new();
     private readonly ConcurrentQueue<(AppOnDevice App, string? DeviceId)> _moveRequests = new();
+    private readonly ConcurrentQueue<bool> _muteAllRequests = new();
+    private readonly HashSet<string> _mutedByZonix = [];
     private readonly Dictionary<string, Device> _devices = [];
     private readonly Dictionary<string, CarriedVolume> _carriedVolumes = [];
 
@@ -74,6 +76,12 @@ public sealed class AudioMixerService : IAudioMixerService
     public void MoveApp(AppOnDevice app, string? deviceId)
     {
         _moveRequests.Enqueue((app, deviceId));
+        _wake.Set();
+    }
+
+    public void SetAllMuted(bool isMuted)
+    {
+        _muteAllRequests.Enqueue(isMuted);
         _wake.Set();
     }
 
@@ -236,7 +244,7 @@ public sealed class AudioMixerService : IAudioMixerService
                 .ThenBy(a => a.Key)
                 .ToList();
 
-            zones.Add(new ZoneSnapshot(device.Id, device.Name, device.HardwareName, device.IsDefault, apps));
+            zones.Add(new ZoneSnapshot(device.Id, device.Name, device.HardwareName, device.IsDefault, apps, device.IsMuted));
         }
 
         return new MixerSnapshot(zones, null);
@@ -319,6 +327,12 @@ public sealed class AudioMixerService : IAudioMixerService
             }
         }
 
+        while (_muteAllRequests.TryDequeue(out var muteAll))
+        {
+            changed = true;
+            MuteAll(muteAll);
+        }
+
         while (_moveRequests.TryDequeue(out var move))
         {
             changed = true;
@@ -332,6 +346,26 @@ public sealed class AudioMixerService : IAudioMixerService
     {
         foreach (var session in AllSessions.Where(s => s.ZoneId == app.DeviceId && s.App.Key == app.AppKey))
             action(session);
+    }
+
+    private void MuteAll(bool isMuted)
+    {
+        if (isMuted)
+        {
+            foreach (var device in _devices.Values.Where(d => !d.IsMuted))
+            {
+                device.SetMute(true);
+                _mutedByZonix.Add(device.Id);
+            }
+
+            return;
+        }
+
+        // If Zonix muted none of them, for example because it was restarted, unmute all.
+        var ours = _devices.Values.Where(d => _mutedByZonix.Contains(d.Id)).ToList();
+        foreach (var device in ours.Count > 0 ? ours : _devices.Values.ToList())
+            device.SetMute(false);
+        _mutedByZonix.Clear();
     }
 
     // ---- Moving apps ----
@@ -495,6 +529,7 @@ public sealed class AudioMixerService : IAudioMixerService
         public string Name { get; }
         public string HardwareName { get; }
         public bool IsDefault { get; set; }
+        public bool IsMuted { get; private set; }
         public IReadOnlyCollection<Session> Sessions => _sessions.Values;
 
         public void RefreshSessions()
@@ -542,8 +577,30 @@ public sealed class AudioMixerService : IAudioMixerService
             RemoveWhere(id => !found.Contains(id));
         }
 
+        public void SetMute(bool isMuted)
+        {
+            try
+            {
+                _device.AudioEndpointVolume.Mute = isMuted;
+                IsMuted = isMuted;
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Could not mute {Name}: {ex.Message}");
+            }
+        }
+
         public void UpdateSessionStates()
         {
+            try
+            {
+                IsMuted = _device.AudioEndpointVolume.Mute;
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"Could not read the mute state of {Name}: {ex.Message}"); // Probably just disconnected.
+            }
+
             foreach (var session in _sessions.Values)
                 session.UpdateState();
             RemoveWhere(id => _sessions[id].IsClosed);

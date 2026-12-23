@@ -5,6 +5,9 @@ public sealed class Profile
 {
     public string Name { get; set; } = "";
 
+    /// <summary>The shortcut that switches to this profile, for example "Ctrl+Alt+1".</summary>
+    public string? Hotkey { get; set; }
+
     /// <summary>What to do with each app, by app key.</summary>
     public Dictionary<string, AppRule> Rules { get; set; } = [];
 }

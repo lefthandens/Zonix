@@ -24,6 +24,9 @@ public interface IAudioMixerService : IDisposable
 
     void SetMute(AppOnDevice app, bool isMuted);
 
+    /// <summary>Mutes every device. Unmuting leaves devices alone that were already muted before.</summary>
+    void SetAllMuted(bool isMuted);
+
     /// <summary>Moves an app to another device. Null means System Default.</summary>
     void MoveApp(AppOnDevice app, string? deviceId);
 }

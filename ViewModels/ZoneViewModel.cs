@@ -18,6 +18,8 @@ public sealed partial class ZoneViewModel(
 
     private const double RestingGlow = 0.08;
 
+    private bool _isMuted;
+
     public string DeviceId { get; } = snapshot.DeviceId;
     public int ColorIndex { get; } = colorIndex;
     public ObservableCollection<CardViewModel> Cards { get; } = [];
@@ -42,7 +44,8 @@ public sealed partial class ZoneViewModel(
 
     public void Update(ZoneSnapshot latest, IEnumerable<TabSnapshot> tabs, DeviceChoices devices)
     {
-        Description = latest.IsDefault ? $"{latest.HardwareName}, the Windows default" : latest.HardwareName;
+        _isMuted = latest.IsMuted;
+        Description = latest.HardwareName + (latest.IsDefault ? ", the Windows default" : "") + (_isMuted ? ", muted" : "");
 
         // Apps first, then tabs, then system sounds.
         List<Source> sources =
@@ -76,7 +79,8 @@ public sealed partial class ZoneViewModel(
         var loudest = 0.0;
         foreach (var card in Cards)
         {
-            card.Tick(card is TabViewModel
+            // Windows still measures sound on a muted device, but you hear nothing.
+            card.Tick(_isMuted ? 0 : card is TabViewModel
                 ? tabLevels.GetValueOrDefault(card.Key)
                 : appLevels.GetValueOrDefault(new AppOnDevice(DeviceId, card.Key)));
             loudest = Math.Max(loudest, card.Level);

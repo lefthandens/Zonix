@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Zonix.Audio;
 using Zonix.Browser;
+using Zonix.Hotkeys;
 using Zonix.Profiles;
 using Zonix.Services;
 
@@ -24,7 +25,9 @@ public sealed partial class MainViewModel : ObservableObject
     private MixerSnapshot _snapshot = new([], null);
     private IReadOnlyList<TabSnapshot> _tabs = [];
 
-    public MainViewModel(IAudioMixerService mixer, BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings, Dispatcher dispatcher)
+    public MainViewModel(
+        IAudioMixerService mixer, BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings,
+        HotkeyService hotkeys, StartupService startup, Dispatcher dispatcher)
     {
         _mixer = mixer;
         _icons = icons;
@@ -35,6 +38,7 @@ public sealed partial class MainViewModel : ObservableObject
         _profiles.Changed += RefreshCards;
         Profiles = new ProfilesViewModel(_profiles);
         Chrome = new ChromeViewModel(browser, dispatcher);
+        Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute);
         _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
         {
             _tabs = tabs;
@@ -63,6 +67,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     public ChromeViewModel Chrome { get; }
 
+    public OptionsViewModel Options { get; }
+
+    /// <summary>True when every device is muted.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MuteText))]
+    public partial bool IsAllMuted { get; private set; }
+
+    public string MuteText => IsAllMuted ? "Unmute all" : "Mute all";
+
     public AppTheme Theme
     {
         get => _themes.Theme;
@@ -82,6 +95,9 @@ public sealed partial class MainViewModel : ObservableObject
     public partial string? RoutingError { get; private set; }
 
     [RelayCommand]
+    private void ToggleMute() => _mixer.SetAllMuted(!IsAllMuted);
+
+    [RelayCommand]
     private void DismissRoutingError() => RoutingError = null;
 
     [RelayCommand]
@@ -98,7 +114,7 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    /// <summary>Stops the level meters while the window is minimized.</summary>
+    /// <summary>Stops the level meters while you can't see the window.</summary>
     public void SetWindowVisible(bool isVisible)
     {
         _mixer.MetersEnabled = isVisible;
@@ -108,6 +124,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void Apply(MixerSnapshot snapshot)
     {
         _snapshot = snapshot;
+        IsAllMuted = snapshot.Zones.Count > 0 && snapshot.Zones.All(zone => zone.IsMuted);
         _profiles.Update(snapshot);
         RefreshCards();
     }

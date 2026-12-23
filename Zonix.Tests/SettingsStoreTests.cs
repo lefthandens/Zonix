@@ -63,6 +63,18 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Shortcuts_are_repaired()
+    {
+        var settings = LoadFrom("""
+            { "MuteHotkey": "ctrl + alt + m", "Profiles": [
+                { "Name": "A", "Hotkey": "Ctrl+Alt+M" }, { "Name": "B", "Hotkey": "Ctrl+C" }, { "Name": "C", "Hotkey": "Ctrl+Alt+3" } ] }
+            """);
+        Assert.Equal("Ctrl+Alt+M", settings.MuteHotkey);
+        Assert.Equal([null, null, "Ctrl+Alt+3"], settings.Profiles.Select(p => p.Hotkey));
+        Assert.True(settings.MinimizeToTray);
+    }
+
+    [Fact]
     public void A_locked_file_is_never_replaced()
     {
         const string original = """{ "Theme": "Dark" }""";

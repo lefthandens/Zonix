@@ -1,0 +1,95 @@
+![Zonix](Assets/logo-wide.png)
+
+Zonix is a sound mixer for Windows. Every speaker or headset is a **zone**, and you choose which zone each app
+or Chrome tab plays in. For example: games on your headset, Spotify on your speakers.
+
+## Start
+
+You need Windows 10 or 11 (64-bit). Nothing else has to be installed.
+
+1. Put the `publish` folder where you want to keep it, for example `Documents\Zonix`. Keep `Zonix.exe` and
+   `chrome-extension` together.
+2. Open `Zonix.exe`.
+
+Windows may say "Windows protected your PC", because the file isn't signed with a paid certificate. If you built it
+yourself, choose **More info**, then **Run anyway**. With Smart App Control on, Windows can block it completely.
+
+## Use
+
+| You want to | Do this |
+| --- | --- |
+| Move an app | Drag its card to another zone, or use the list on the card |
+| Change volume or mute | Use the slider or speaker button on the card |
+| Silence everything | **Mute all**. Pressing it again leaves devices muted that were already muted |
+| Keep different setups | Choose a profile (Everyday, Gaming, Work, Music). It remembers every change you make while it's active |
+| Use keyboard shortcuts | **Settings**, click a box, press the keys, for example Ctrl+Alt+1 |
+| Hide Zonix | Minimize it. It stays next to the clock, maybe behind the **^** arrow |
+| Start with Windows | **Settings**, **Start with Windows, in the tray** |
+| Close Zonix | The **X** button, or right-click the tray icon and choose **Exit** |
+
+After you close Zonix, apps stay on the device you chose, because Windows remembers that. Profiles, shortcuts and
+Chrome tabs only work while Zonix is running.
+
+## Chrome tabs
+
+1. In Zonix, choose **Chrome tabs**. Keep it open, because the pairing code is there.
+2. In Chrome, open `chrome://extensions` and turn on **Developer mode**.
+3. Choose **Load unpacked** and pick the `chrome-extension` folder next to `Zonix.exe`.
+4. Follow the three steps on the page that opens.
+
+When a tab needs it, the card says **One click needed**: open that tab and click the Zonix icon in Chrome.
+
+If you move the Zonix folder, load the extension again from the new place.
+
+**Privacy.** The extension only talks to Zonix on your own PC (`127.0.0.1`), with a pairing code. Chrome asks for the
+microphone because it hides the names of speakers without it. Zonix never listens to, records or saves sound.
+
+| Chrome permission | Why |
+| --- | --- |
+| `activeTab`, `tabCapture`, `offscreen` | Play a tab on another device after you click the extension |
+| `scripting`, and website access (optional) | See tab names, and change the players on a page |
+| `storage`, `alarms` | Remember the pairing code, and reconnect to Zonix |
+| Microphone (optional) | See the names of your speakers and headphones |
+
+## Known limits
+
+- **Moving apps uses a hidden part of Windows** that Microsoft doesn't document. A Windows update could break it.
+  Volume and mute would still work, and Zonix tells you when a move fails.
+- **Some apps choose their own device** (such as Discord). Change it in the app's own settings.
+- **Some apps only move after a restart**, or when they play the next sound.
+- **Windows system sounds** can't be moved.
+- **Most Chrome tabs need one click** before they can move. This is a Chrome rule, and it lasts until you close the tab.
+  Tabs without that click have no moving level bar.
+- **Shortcuts** need two of Ctrl, Alt and Shift. A game that runs as administrator, or that takes over the keyboard,
+  may block them.
+- **Two devices with exactly the same name** can't be told apart in Chrome. Rename one in Windows sound settings.
+
+Zonix never puts code into other programs. It only uses Windows audio functions from outside.
+
+## Where files are
+
+- Settings: `%AppData%\Zonix\settings.json`
+- Error log: `%LocalAppData%\Zonix\logs`
+
+To remove Zonix: turn off **Start with Windows**, close it, then delete its folder and the two folders above. Remove the
+extension in `chrome://extensions`. To undo moved apps, use Windows **Settings > System > Sound > Volume mixer > Reset**.
+
+## For developers
+
+You need the .NET 10 SDK or newer.
+
+```powershell
+dotnet build
+dotnet test
+dotnet publish zonix.csproj -p:PublishProfile=win-x64   # makes publish\Zonix.exe
+powershell -File Assets\make-icons.ps1                  # after changing Themes\Logo.xaml
+```
+
+| Folder | Contents |
+| --- | --- |
+| `Audio` | Everything that talks to Windows audio, on its own thread |
+| `Browser`, `chrome-extension` | The local connection to Chrome, and the extension |
+| `Profiles`, `Hotkeys`, `Services` | Rules and profiles, shortcuts, settings, startup and the log |
+| `ViewModels`, `Views`, `Controls`, `Themes` | The window |
+
+App routing is based on EarTrumpet. See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

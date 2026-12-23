@@ -20,6 +20,7 @@ internal sealed class FakeMixer : IAudioMixerService
     public void Start() { }
     public void SetVolume(AppOnDevice app, float volume) => _requests.Add($"volume {app.AppKey} {volume * 100:0}");
     public void SetMute(AppOnDevice app, bool isMuted) => _requests.Add($"mute {app.AppKey} {isMuted}");
+    public void SetAllMuted(bool isMuted) => _requests.Add($"mute all {isMuted}");
     public void MoveApp(AppOnDevice app, string? deviceId) => _requests.Add($"move {app.AppKey} {deviceId ?? "default"}");
     public void Dispose() { }
 

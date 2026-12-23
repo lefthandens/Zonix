@@ -6,6 +6,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- This advice is for Windows Forms apps. Zonix is a WPF app, and those set scaling in app.manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <ApplicationIcon>Assets\Zonix.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
     <AssemblyName>Zonix</AssemblyName>
     <RootNamespace>Zonix</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -18,9 +23,17 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);Zonix.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
+  <!-- Windows Forms is only here for the tray icon. Its names would clash with those of WPF. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Resource Include="Assets\Zonix.ico" />
+  </ItemGroup>
+
   <!-- The Chrome extension ships as normal files next to Zonix.exe, because Chrome loads it from a folder. -->
   <ItemGroup>
     <Content Include="chrome-extension\**" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>

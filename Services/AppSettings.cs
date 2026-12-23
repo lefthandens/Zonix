@@ -1,3 +1,4 @@
+using Zonix.Hotkeys;
 using Zonix.Profiles;
 
 namespace Zonix.Services;
@@ -13,6 +14,14 @@ public enum AppTheme
 public sealed class AppSettings
 {
     public AppTheme Theme { get; set; } = AppTheme.Windows;
+
+    public bool MinimizeToTray { get; set; } = true;
+
+    /// <summary>The message about the tray is shown once.</summary>
+    public bool TrayHintShown { get; set; }
+
+    /// <summary>For example "Ctrl+Alt+M". Each profile has its own shortcut too.</summary>
+    public string? MuteHotkey { get; set; }
 
     /// <summary>Which accent color each device has, so a zone keeps its color.</summary>
     public Dictionary<string, int> ZoneColors { get; set; } = [];
@@ -49,6 +58,13 @@ public sealed class AppSettings
                     Volume = rule.Value.Volume is { } volume ? Math.Clamp(volume, 0, 100) : null,
                 });
         }
+
+        // Every shortcut must be usable, and used only once.
+        var used = new HashSet<Hotkey>();
+        string? RepairHotkey(string? text) => Hotkey.Parse(text) is { } hotkey && used.Add(hotkey) ? hotkey.ToString() : null;
+        MuteHotkey = RepairHotkey(MuteHotkey);
+        foreach (var profile in Profiles)
+            profile.Hotkey = RepairHotkey(profile.Hotkey);
 
         if (Profiles.All(p => p.Name != ActiveProfile))
             ActiveProfile = Profiles[0].Name;

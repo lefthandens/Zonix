@@ -17,12 +17,14 @@ public sealed record AppSnapshot(
     bool IgnoresRoute);
 
 /// <summary>One active output device and the apps that have a sound session on it.</summary>
+/// <param name="IsMuted">True when the whole device is muted, in Zonix or in Windows.</param>
 public sealed record ZoneSnapshot(
     string DeviceId,
     string Name,
     string HardwareName,
     bool IsDefault,
-    IReadOnlyList<AppSnapshot> Apps)
+    IReadOnlyList<AppSnapshot> Apps,
+    bool IsMuted = false)
 {
     /// <summary>The name Windows shows, such as "Speakers (Realtek(R) Audio)".</summary>
     public string FullName => $"{Name} ({HardwareName})";

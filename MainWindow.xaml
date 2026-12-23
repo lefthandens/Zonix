@@ -9,7 +9,7 @@
         xmlns:vm="clr-namespace:Zonix.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
-        Title="Zonix" Width="960" Height="640" MinWidth="440" MinHeight="360"
+        Title="Zonix" Icon="/Zonix;component/Assets/Zonix.ico" Width="960" Height="640" MinWidth="440" MinHeight="360"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}"
         Foreground="{DynamicResource TextBrush}"
@@ -29,13 +29,26 @@
                                  IsChecked="{Binding Theme, Converter={StaticResource EqualsConverter}, ConverterParameter={x:Static services:AppTheme.Dark}}" />
                 </StackPanel>
             </Border>
+            <Image Source="{StaticResource Logo}" Width="32" Height="32" Margin="0,0,12,0" />
             <TextBlock Text="Every sound in its zone" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource SecondaryTextBrush}" />
         </DockPanel>
 
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
             <views:ProfileBar Margin="0,0,8,0" DataContext="{Binding Profiles}" />
-            <views:ChromeButton Margin="0,0,0,8" DataContext="{Binding Chrome}" />
+            <views:ChromeButton Margin="0,0,8,8" DataContext="{Binding Chrome}" />
+            <views:OptionsButton Margin="0,0,8,8" DataContext="{Binding Options}" />
+            <Button Content="{Binding MuteText}" Margin="0,0,0,8" MinWidth="92" Command="{Binding ToggleMuteCommand}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAllMuted}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
         </WrapPanel>
 
         <Border DockPanel.Dock="Top" Margin="0,0,0,16" Padding="14,10" CornerRadius="8"

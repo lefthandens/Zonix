@@ -8,9 +8,6 @@ namespace Zonix.Services;
 /// <summary>Loads and saves settings as JSON in %AppData%\Zonix.</summary>
 public sealed class SettingsStore : IDisposable
 {
-    /// <summary>Set this to a folder to keep test settings away from your real ones.</summary>
-    private const string FolderVariable = "ZONIX_SETTINGS_FOLDER";
-
     /// <summary>Dragging a slider changes settings many times a second. Write only after it goes quiet.</summary>
     private static readonly TimeSpan WriteDelay = TimeSpan.FromMilliseconds(500);
 
@@ -29,11 +26,7 @@ public sealed class SettingsStore : IDisposable
 
     public SettingsStore(string? folder = null)
     {
-        folder ??= Environment.GetEnvironmentVariable(FolderVariable);
-        if (string.IsNullOrWhiteSpace(folder))
-            folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Zonix");
-
-        _path = Path.Combine(folder, "settings.json");
+        _path = Path.Combine(folder ?? AppFolders.Settings, "settings.json");
         _timer = new Timer(_ => WritePending());
         Current = Load().Repair();
     }
