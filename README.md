@@ -67,6 +67,7 @@ Zonix change what other apps hear from your real microphone, so this needs a vir
 
 Other apps hear nothing from **CABLE Output** while Zonix is closed. Your voice arrives a little later than normal. If
 Zonix says noise suppression can't start, install Microsoft's Visual C++ Redistributable (x64).
+
 ## SoundDeck
 
 Choose **SoundDeck** at the top for a board of sound buttons.
