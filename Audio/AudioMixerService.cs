@@ -435,11 +435,12 @@ public sealed class AudioMixerService : IAudioMixerService
 
         public void SetMute(bool isMuted) => Try(() => _volume.Mute = isMuted);
 
+        /// <summary>Windows measures before volume and mute, so apply them here to show what you really hear.</summary>
         public float ReadLevel()
         {
             var level = 0f;
-            if (_isPlaying && !IsClosed)
-                Try(() => level = _meter.MasterPeakValue);
+            if (_isPlaying && !IsMuted && !IsClosed)
+                Try(() => level = _meter.MasterPeakValue * Volume);
             return level;
         }
 
