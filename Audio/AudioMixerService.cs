@@ -515,6 +515,9 @@ public sealed class AudioMixerService : IAudioMixerService
                         continue;
 
                     var processId = control.GetProcessID;
+                    if (processId == Environment.ProcessId)
+                        continue; // SoundDeck has its own page. Here, a profile could try to move it.
+
                     var app = control.IsSystemSoundsSession || processId == 0
                         ? AppIdentity.SystemSounds
                         : AppIdentity.FromProcess(processId);

@@ -6,6 +6,7 @@ using Zonix.Audio;
 using Zonix.Browser;
 using Zonix.Hotkeys;
 using Zonix.Services;
+using Zonix.Soundboard;
 using Zonix.ViewModels;
 using Zonix.Views;
 
@@ -18,6 +19,8 @@ public partial class App : Application
     private AudioDeviceService? _devices;
     private AudioMixerService? _mixer;
     private MicrophoneService? _microphones;
+    private SoundPlayer? _player;
+    private SoundDeckStore? _soundDeck;
     private ThemeService? _themes;
     private SettingsStore? _settings;
     private BrowserLink? _browser;
@@ -48,11 +51,14 @@ public partial class App : Application
         _devices = new AudioDeviceService();
         _mixer = new AudioMixerService(_devices, new AppRoutingService());
         _microphones = new MicrophoneService(_devices);
+        _player = new SoundPlayer(_devices);
+        _soundDeck = new SoundDeckStore();
         _browser = new BrowserLink(_settings);
         _hotkeys = new HotkeyService();
 
         var main = new MainViewModel(
-            _mixer, _microphones, _browser, new AppIconService(), _themes, _settings, _hotkeys, new StartupService(Environment.ProcessPath), Dispatcher);
+            _mixer, _microphones, new SoundLibrary(_soundDeck, AppFolders.Sounds), _player, _browser,
+            new AppIconService(), _themes, _settings, _hotkeys, new StartupService(Environment.ProcessPath), Dispatcher);
         var window = new MainWindow(main);
         MainWindow = window;
         _themes.Attach(window);
@@ -67,6 +73,7 @@ public partial class App : Application
 
         _mixer.Start();
         _microphones.Start();
+        _player.Start();
         _browser.Start();
     }
 
@@ -78,7 +85,9 @@ public partial class App : Application
         _themes?.Dispose();
         _mixer?.Dispose();
         _microphones?.Dispose();
-        _devices?.Dispose(); // After the two that use it.
+        _player?.Dispose();
+        _devices?.Dispose(); // After the ones that use it.
+        _soundDeck?.Dispose(); // Writes the last change, like the settings below.
         _settings?.Dispose(); // Writes the last change.
         _instance?.Dispose();
         base.OnExit(e);

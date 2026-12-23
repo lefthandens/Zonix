@@ -8,6 +8,7 @@ using Zonix.Browser;
 using Zonix.Hotkeys;
 using Zonix.Profiles;
 using Zonix.Services;
+using Zonix.Soundboard;
 
 namespace Zonix.ViewModels;
 
@@ -15,6 +16,7 @@ public enum AppPage
 {
     Mixer,
     MicZone,
+    SoundDeck,
 }
 
 public sealed partial class MainViewModel : ObservableObject
@@ -33,7 +35,8 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isWindowVisible = true;
 
     public MainViewModel(
-        IAudioMixerService mixer, IMicrophoneService microphones, BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings,
+        IAudioMixerService mixer, IMicrophoneService microphones, SoundLibrary sounds, ISoundPlayer player,
+        BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings,
         HotkeyService hotkeys, StartupService startup, Dispatcher dispatcher)
     {
         _mixer = mixer;
@@ -46,6 +49,7 @@ public sealed partial class MainViewModel : ObservableObject
         Profiles = new ProfilesViewModel(_profiles);
         Chrome = new ChromeViewModel(browser, dispatcher);
         MicZone = new MicZoneViewModel(microphones, settings, dispatcher);
+        SoundDeck = new SoundDeckViewModel(sounds, player, new FilePicker(), dispatcher);
         Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute);
         _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
         {
@@ -83,12 +87,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MicZoneViewModel MicZone { get; }
 
+    public SoundDeckViewModel SoundDeck { get; }
+
     /// <summary>The page you see.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsMicZoneOpen))]
+    [NotifyPropertyChangedFor(nameof(IsMixerOpen), nameof(IsMicZoneOpen), nameof(IsSoundDeckOpen))]
     public partial AppPage Page { get; set; }
 
+    public bool IsMixerOpen => Page == AppPage.Mixer;
+
     public bool IsMicZoneOpen => Page == AppPage.MicZone;
+
+    public bool IsSoundDeckOpen => Page == AppPage.SoundDeck;
 
     public OptionsViewModel Options { get; }
 
@@ -141,7 +151,6 @@ public sealed partial class MainViewModel : ObservableObject
     public void SetWindowVisible(bool isVisible)
     {
         _isWindowVisible = isVisible;
-        _meterTimer.IsEnabled = isVisible;
         UpdatePages();
     }
 
@@ -150,8 +159,10 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Only the page you see measures sound.</summary>
     private void UpdatePages()
     {
+        _meterTimer.IsEnabled = _isWindowVisible && Page != AppPage.SoundDeck; // Nothing moves there.
         _mixer.MetersEnabled = _isWindowVisible && Page == AppPage.Mixer;
         MicZone.SetVisible(_isWindowVisible && Page == AppPage.MicZone);
+        SoundDeck.SetVisible(_isWindowVisible && Page == AppPage.SoundDeck);
     }
 
     private void Apply(MixerSnapshot snapshot)

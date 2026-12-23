@@ -9,7 +9,7 @@
         xmlns:vm="clr-namespace:Zonix.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance vm:MainViewModel}"
-        Title="Zonix" Icon="/Zonix;component/Assets/Zonix.ico" Width="960" Height="640" MinWidth="440" MinHeight="360"
+        Title="Zonix" Icon="/Zonix;component/Assets/Zonix.ico" Width="960" Height="640" MinWidth="560" MinHeight="360"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBrush}"
         Foreground="{DynamicResource TextBrush}"
@@ -36,6 +36,8 @@
                              IsChecked="{Binding Page, Converter={StaticResource EqualsConverter}, ConverterParameter={x:Static vm:AppPage.Mixer}}" />
                 <RadioButton Content="MicZone" Style="{StaticResource PageTab}"
                              IsChecked="{Binding Page, Converter={StaticResource EqualsConverter}, ConverterParameter={x:Static vm:AppPage.MicZone}}" />
+                <RadioButton Content="SoundDeck" Style="{StaticResource PageTab}"
+                             IsChecked="{Binding Page, Converter={StaticResource EqualsConverter}, ConverterParameter={x:Static vm:AppPage.SoundDeck}}" />
             </StackPanel>
             <TextBlock Text="Every sound in its zone" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource SecondaryTextBrush}" />
@@ -53,7 +55,7 @@
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Page}" Value="MicZone">
+                            <DataTrigger Binding="{Binding IsMixerOpen}" Value="False">
                                 <Setter Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding IsAllMuted}" Value="True">
@@ -88,6 +90,8 @@
         <Grid>
             <views:MicZonePage DataContext="{Binding MicZone}"
                                Visibility="{Binding DataContext.IsMicZoneOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+            <views:SoundDeckPage DataContext="{Binding SoundDeck}"
+                                 Visibility="{Binding DataContext.IsSoundDeckOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
             <Grid Style="{StaticResource MixerOnly}">
                 <ScrollViewer x:Name="ZoneScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
                               Focusable="False" PreviewDragOver="OnDragNearEdge">

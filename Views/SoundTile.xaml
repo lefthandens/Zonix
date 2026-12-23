@@ -1,0 +1,137 @@
+<UserControl x:Class="Zonix.Views.SoundTile"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:controls="clr-namespace:Zonix.Controls"
+             xmlns:vm="clr-namespace:Zonix.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SoundTileViewModel}"
+             Focusable="False" AllowDrop="True" Width="172" Margin="0,0,12,12">
+    <UserControl.Style>
+        <!-- Each category has its own color. -->
+        <Style TargetType="UserControl">
+            <Setter Property="controls:Accent.Brush" Value="{DynamicResource Accent4Brush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Category}" Value="Gaming">
+                    <Setter Property="controls:Accent.Brush" Value="{DynamicResource Accent0Brush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Category}" Value="Memes">
+                    <Setter Property="controls:Accent.Brush" Value="{DynamicResource Accent1Brush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Category}" Value="Reactions">
+                    <Setter Property="controls:Accent.Brush" Value="{DynamicResource Accent2Brush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Category}" Value="Alerts">
+                    <Setter Property="controls:Accent.Brush" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Category}" Value="Voice Clips">
+                    <Setter Property="controls:Accent.Brush" Value="{DynamicResource Accent3Brush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Style>
+
+    <Border CornerRadius="10" Background="{DynamicResource CardBrush}" BorderThickness="2">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+                        <Setter Property="BorderBrush" Value="{Binding Path=(controls:Accent.Brush), RelativeSource={RelativeSource Self}}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <StackPanel>
+            <Button Command="{Binding PlayCommand}" ToolTip="{Binding Name}"
+                    AutomationProperties.Name="{Binding Name, StringFormat=Play {0}}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="8,8,0,0" Padding="10,12,10,6">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource HoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource TrackBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <StackPanel>
+                    <Grid Height="48">
+                        <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="34" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="&#xE8D6;" />
+                                    <Setter Property="Foreground" Value="{Binding Path=(controls:Accent.Brush), RelativeSource={RelativeSource Self}}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Category}" Value="Gaming">
+                                            <Setter Property="Text" Value="&#xE7FC;" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Category}" Value="Memes">
+                                            <Setter Property="Text" Value="&#xE76E;" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Category}" Value="Reactions">
+                                            <Setter Property="Text" Value="&#xE8E1;" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Category}" Value="Alerts">
+                                            <Setter Property="Text" Value="&#xEA8F;" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Category}" Value="Voice Clips">
+                                            <Setter Property="Text" Value="&#xE720;" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasPicture}" Value="True">
+                                            <Setter Property="Visibility" Value="Hidden" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                            <Setter Property="Text" Value="&#xE7BA;" />
+                                            <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Image Source="{Binding Picture}" RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Style>
+                                <Style TargetType="Image">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                            <Setter Property="Visibility" Value="Hidden" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Image.Style>
+                        </Image>
+                    </Grid>
+                    <TextBlock Text="{Binding Name}" Margin="0,8,0,0" FontWeight="SemiBold" TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding StatusText}" FontSize="12" TextAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Button>
+            <DockPanel Margin="8,0,6,6">
+                <Button DockPanel.Dock="Right" Style="{StaticResource TileButton}" Content="&#xE70F;" ToolTip="Edit"
+                        Command="{Binding EditCommand}" AutomationProperties.Name="{Binding Name, StringFormat=Edit {0}}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource TileButton}" Content="&#xE71A;" ToolTip="Stop"
+                        Command="{Binding StopCommand}" IsEnabled="{Binding IsPlaying}"
+                        AutomationProperties.Name="{Binding Name, StringFormat=Stop {0}}" />
+                <controls:VolumeSlider Value="{Binding Volume}" VerticalAlignment="Center"
+                                       AutomationProperties.Name="{Binding Name, StringFormat={}{0} volume}" />
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

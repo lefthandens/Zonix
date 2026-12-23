@@ -41,6 +41,22 @@ Choose **MicZone** at the top to pick a microphone, set its volume, mute it, and
   microphone icon. The sound is measured and dropped right away. It is never recorded, saved or sent.
 - **Bluetooth headsets** may play sound in lower quality while their microphone is on, so Zonix asks first.
 
+## SoundDeck
+
+Choose **SoundDeck** at the top for a board of sound buttons.
+
+| You want to | Do this |
+| --- | --- |
+| Add sounds | **Add sounds**, or drop MP3, WAV, FLAC or OGG files on the page |
+| Play or stop | Click the button, or the square on it. **Stop all** stops everything |
+| Change the volume | Use the slider on the button |
+| Change the name, category or picture | Click the pencil |
+| Change the order | Drag a button onto another one, or use **Earlier** and **Later** |
+| Keep different boards | **New collection**. One sound can be in several collections |
+
+Zonix keeps its own copy of each sound, so you can move or delete the original. Sounds play on the Windows default
+output, several at once if you like. Zonix doesn't send them to voice chat.
+
 ## Chrome tabs
 
 In Zonix, choose **Chrome tabs**. A small window with three steps stays on top while you work in Chrome:
@@ -81,6 +97,7 @@ Zonix never puts code into other programs. It only uses Windows audio functions 
 ## Where files are
 
 - Settings: `%AppData%\Zonix\settings.json`
+- SoundDeck: `%AppData%\Zonix\sounddeck.json`, with the sounds in `%AppData%\Zonix\Sounds`
 - Error log: `%LocalAppData%\Zonix\logs`
 
 To remove Zonix: turn off **Start with Windows**, close it, then delete its folder and the two folders above. Remove the
@@ -102,6 +119,7 @@ powershell -File Assets\make-icons.ps1                  # after changing Themes\
 | `Audio` | Everything that talks to Windows audio, on its own thread |
 | `Browser`, `chrome-extension` | The local connection to Chrome, and the extension |
 | `Profiles`, `Hotkeys`, `Services` | Rules and profiles, shortcuts, settings, startup and the log |
+| `Soundboard` | SoundDeck's library of sounds and collections |
 | `ViewModels`, `Views`, `Controls`, `Themes` | The window |
 
 App routing is based on EarTrumpet. See [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

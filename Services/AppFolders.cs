@@ -14,6 +14,9 @@ public static class AppFolders
     public static string Settings { get; } =
         TestFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Zonix");
 
+    /// <summary>Zonix's own copies of imported sounds and their pictures.</summary>
+    public static string Sounds { get; } = Path.Combine(Settings, "Sounds");
+
     public static string Logs { get; } = Path.Combine(
         TestFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Zonix"), "logs");
 }

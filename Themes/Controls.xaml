@@ -253,10 +253,25 @@
         </Setter>
     </Style>
 
+    <!-- A small icon button on a sound. -->
+    <Style x:Key="TileButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.35" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- For parts that belong to the mixer page. -->
     <Style x:Key="MixerOnly" TargetType="FrameworkElement">
         <Style.Triggers>
-            <DataTrigger Binding="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}}" Value="MicZone">
+            <DataTrigger Binding="{Binding DataContext.IsMixerOpen, RelativeSource={RelativeSource AncestorType=Window}}" Value="False">
                 <Setter Property="Visibility" Value="Collapsed" />
             </DataTrigger>
         </Style.Triggers>

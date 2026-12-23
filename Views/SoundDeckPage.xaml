@@ -1,0 +1,205 @@
+<UserControl x:Class="Zonix.Views.SoundDeckPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="clr-namespace:Zonix.Views"
+             xmlns:vm="clr-namespace:Zonix.ViewModels"
+             mc:Ignorable="d" d:DataContext="{d:DesignInstance vm:SoundDeckViewModel}" d:DesignWidth="900"
+             Focusable="False" AllowDrop="True">
+    <UserControl.Resources>
+        <Style x:Key="FieldName" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,14,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+        </Style>
+        <Style x:Key="HiddenWhenConfirming" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsConfirmingDelete}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Background="Transparent">
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Border Padding="3" Margin="0,0,8,8" CornerRadius="8" Background="{DynamicResource TrackBrush}">
+                <ItemsControl ItemsSource="{Binding Collections}" Focusable="False" AutomationProperties.Name="Collection"
+                              KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Once">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <RadioButton Content="{Binding Name}" IsChecked="{Binding IsActive}" GroupName="Collections"
+                                         Style="{StaticResource SwitchPart}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+            <Button Content="Edit collection" Margin="0,0,8,8" Command="{Binding EditCollectionCommand}"
+                    Visibility="{Binding CanEditCollection, Converter={StaticResource BoolToVisibility}}" />
+            <Button Content="New collection" Margin="0,0,8,8" Command="{Binding NewCollectionCommand}" />
+            <Button Content="{Binding AddText}" Margin="0,0,8,8" Command="{Binding AddSoundsCommand}" />
+            <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Width="150" Margin="0,0,8,8"
+                      AutomationProperties.Name="Show category" />
+            <Button Content="Stop all" Margin="0,0,0,8" Command="{Binding StopAllCommand}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Style.Triggers>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </WrapPanel>
+
+        <Border DockPanel.Dock="Top" Margin="0,0,0,12" Padding="14,10" CornerRadius="8"
+                Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Message}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Dismiss" Margin="12,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding DismissMessageCommand}" />
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           AutomationProperties.LiveSetting="Assertive" />
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="Editor" DockPanel.Dock="Right" Width="300" CornerRadius="10" BorderThickness="1"
+                Background="{DynamicResource ZoneBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
+                Visibility="{Binding IsEditorOpen, Converter={StaticResource BoolToVisibility}}"
+                IsVisibleChanged="OnEditorVisibleChanged" KeyDown="OnEditorKeyDown">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <Grid Margin="16,14">
+                    <!-- One sound -->
+                    <ContentControl Content="{Binding Edited}" Focusable="False">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate DataType="{x:Type vm:SoundTileViewModel}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Done"
+                                                Command="{Binding DataContext.CloseEditorCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                        <TextBlock Text="Edit sound" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock Text="This sound's file is missing. Choose a file below to use this button again."
+                                               TextWrapping="Wrap" FontSize="12" Margin="0,10,0,0" Foreground="{DynamicResource WarningBrush}"
+                                               Visibility="{Binding IsMissing, Converter={StaticResource BoolToVisibility}}" />
+
+                                    <TextBlock Text="Name" Style="{StaticResource FieldName}" />
+                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" MaxLength="40" AutomationProperties.Name="Name"
+                                             KeyDown="OnNameKeyDown" />
+
+                                    <TextBlock Text="Category" Style="{StaticResource FieldName}" />
+                                    <ComboBox ItemsSource="{Binding Categories, Mode=OneTime}" SelectedItem="{Binding Category}"
+                                              AutomationProperties.Name="Category" />
+
+                                    <TextBlock Text="Picture" Style="{StaticResource FieldName}" />
+                                    <WrapPanel>
+                                        <Button Content="Choose picture" Margin="0,0,8,0" Command="{Binding ChoosePictureCommand}" />
+                                        <Button Content="Remove" Command="{Binding RemovePictureCommand}"
+                                                Visibility="{Binding HasPicture, Converter={StaticResource BoolToVisibility}}" />
+                                    </WrapPanel>
+
+                                    <TextBlock Text="Place on the board" Style="{StaticResource FieldName}" />
+                                    <WrapPanel>
+                                        <Button Content="Earlier" Margin="0,0,8,0" Command="{Binding MoveEarlierCommand}" />
+                                        <Button Content="Later" Command="{Binding MoveLaterCommand}" />
+                                    </WrapPanel>
+
+                                    <TextBlock Text="Collections" Style="{StaticResource FieldName}" />
+                                    <ItemsControl ItemsSource="{Binding Choices}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsIn}" Margin="0,3" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock Text="File" Style="{StaticResource FieldName}" />
+                                    <Button Content="Choose another file" HorizontalAlignment="Left" Command="{Binding ReplaceFileCommand}" />
+
+                                    <Button Content="Delete sound" HorizontalAlignment="Left" Margin="0,24,0,0"
+                                            Command="{Binding AskDeleteCommand}" Style="{StaticResource HiddenWhenConfirming}" />
+                                    <StackPanel Margin="0,24,0,0"
+                                                Visibility="{Binding IsConfirmingDelete, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="Delete this sound from every collection? This deletes Zonix's copy, not the file you added it from."
+                                                   TextWrapping="Wrap" Margin="0,0,0,8" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Delete" Foreground="{DynamicResource WarningBrush}" Margin="0,0,8,0"
+                                                    Command="{Binding DeleteCommand}" />
+                                            <Button Content="Keep" Command="{Binding KeepCommand}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                        <ContentControl.Style>
+                            <Style TargetType="ContentControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Edited}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ContentControl.Style>
+                    </ContentControl>
+
+                    <!-- The collection -->
+                    <StackPanel Visibility="{Binding IsEditingCollection, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Done" Command="{Binding CloseEditorCommand}" />
+                            <TextBlock Text="Edit collection" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Text="Name" Style="{StaticResource FieldName}" />
+                        <TextBox Text="{Binding CollectionName, UpdateSourceTrigger=LostFocus}" MaxLength="40"
+                                 AutomationProperties.Name="Collection name" KeyDown="OnNameKeyDown" />
+                        <TextBlock Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Text="Drag the buttons to change their order. To add a sound you already have, open it in All sounds and tick this collection." />
+                        <Button Content="Delete collection" HorizontalAlignment="Left" Margin="0,24,0,0"
+                                Command="{Binding AskDeleteCollectionCommand}" Style="{StaticResource HiddenWhenConfirming}" />
+                        <StackPanel Margin="0,24,0,0" Visibility="{Binding IsConfirmingDelete, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Delete this collection? Its sounds stay in All sounds." TextWrapping="Wrap" Margin="0,0,0,8" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Delete" Foreground="{DynamicResource WarningBrush}" Margin="0,0,8,0"
+                                        Command="{Binding DeleteCollectionCommand}" />
+                                <Button Content="Keep" Command="{Binding KeepCollectionCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </Border>
+
+        <Grid x:Name="Board">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <ItemsControl ItemsSource="{Binding Tiles}" Focusable="False" AutomationProperties.Name="Sounds">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <views:SoundTile />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" Margin="16,0"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" IsHitTestVisible="False"
+                       Foreground="{DynamicResource SecondaryTextBrush}" />
+        </Grid>
+    </DockPanel>
+</UserControl>

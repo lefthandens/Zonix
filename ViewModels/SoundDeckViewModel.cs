@@ -1,0 +1,270 @@
+using System.Collections.ObjectModel;
+using System.Windows.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Zonix.Audio;
+using Zonix.Services;
+using Zonix.Soundboard;
+
+namespace Zonix.ViewModels;
+
+/// <summary>One button in the collection switch.</summary>
+/// <param name="collection">Null means all sounds.</param>
+public sealed class CollectionButton(SoundLibrary library, SoundCollection? collection) : ObservableObject
+{
+    public SoundCollection? Collection { get; } = collection;
+
+    public string Name => Collection?.Name ?? "All sounds";
+
+    public bool IsActive
+    {
+        get => library.Active == Collection;
+        set
+        {
+            if (value && !IsActive)
+                library.Active = Collection;
+        }
+    }
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(Name));
+        OnPropertyChanged(nameof(IsActive));
+    }
+}
+
+/// <summary>The SoundDeck page: a board of sound buttons, in collections.</summary>
+public sealed partial class SoundDeckViewModel : ObservableObject
+{
+    private const string AnyCategory = "All categories";
+
+    private readonly SoundLibrary _library;
+    private readonly ISoundPlayer _player;
+    private readonly IFilePicker _picker;
+    private IReadOnlySet<string> _playing = new HashSet<string>();
+
+    public SoundDeckViewModel(SoundLibrary library, ISoundPlayer player, IFilePicker picker, Dispatcher dispatcher)
+    {
+        _library = library;
+        _player = player;
+        _picker = picker;
+        _library.Changed += Refresh;
+        _player.PlayingChanged += playing => dispatcher.InvokeAsync(() => ShowPlaying(playing));
+        _player.Failed += failure => dispatcher.InvokeAsync(() => ShowFailure(failure));
+        Refresh();
+    }
+
+    public ObservableCollection<CollectionButton> Collections { get; } = [];
+
+    public ObservableCollection<SoundTileViewModel> Tiles { get; } = [];
+
+    public IReadOnlyList<string> Categories { get; } = [AnyCategory, .. SoundCategories.All];
+
+    [ObservableProperty]
+    public partial string Category { get; set; } = AnyCategory;
+
+    /// <summary>The sound in the editor, or null.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditorOpen))]
+    public partial SoundTileViewModel? Edited { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditorOpen))]
+    public partial bool IsEditingCollection { get; private set; }
+
+    public bool IsEditorOpen => Edited is not null || IsEditingCollection;
+
+    [ObservableProperty]
+    public partial bool IsConfirmingDelete { get; private set; }
+
+    /// <summary>False for "All sounds", which can't be renamed or deleted.</summary>
+    public bool CanEditCollection => _library.Active is not null;
+
+    public string CollectionName
+    {
+        get => _library.Active?.Name ?? "";
+        set
+        {
+            if (_library.Active is { } active)
+                _library.Rename(active, value);
+            OnPropertyChanged(); // An empty name is not used, so show the old one again.
+        }
+    }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StopAllCommand))]
+    public partial bool IsAnythingPlaying { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddText))]
+    public partial bool IsImporting { get; private set; }
+
+    public string AddText => IsImporting ? "Adding…" : "Add sounds";
+
+    /// <summary>What went wrong, shown in a bar until you dismiss it. Null when all is well.</summary>
+    [ObservableProperty]
+    public partial string? Message { get; set; }
+
+    /// <summary>Shown in place of the buttons when there are none.</summary>
+    [ObservableProperty]
+    public partial string? EmptyText { get; private set; }
+
+    /// <summary>Call when the page appears. A file may have gone missing since the last time.</summary>
+    public void SetVisible(bool isVisible)
+    {
+        if (isVisible)
+            Refresh();
+    }
+
+    public void Edit(SoundTileViewModel tile)
+    {
+        IsEditingCollection = false;
+        Edited = tile;
+    }
+
+    public void MoveBy(SoundTileViewModel tile, int steps)
+    {
+        var target = Tiles.IndexOf(tile) + steps;
+        if (target >= 0 && target < Tiles.Count && Tiles.Contains(tile))
+            Move(tile, Tiles[target]);
+    }
+
+    /// <summary>Puts a button in the place of another.</summary>
+    public void Move(SoundTileViewModel tile, SoundTileViewModel target)
+    {
+        if (tile != target)
+            _library.Move(tile.Sound, target.Sound, _library.Active);
+    }
+
+    /// <summary>Adds files to the library, and to the collection you see.</summary>
+    public async Task ImportAsync(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0 || IsImporting)
+            return;
+
+        IsImporting = true;
+        try
+        {
+            var problems = await _library.ImportAsync(paths, _library.Active);
+            Message = problems.Count switch
+            {
+                0 => null,
+                <= 3 => string.Join("\n", problems),
+                _ => string.Join("\n", [.. problems.Take(3), $"{problems.Count - 3} more files could not be added."]),
+            };
+        }
+        finally
+        {
+            IsImporting = false;
+        }
+
+        Category = AnyCategory; // New sounds start as Custom. A filter could hide them.
+    }
+
+    [RelayCommand]
+    private Task AddSoundsAsync() => ImportAsync(_picker.PickSounds(allowSeveral: true));
+
+    [RelayCommand(CanExecute = nameof(IsAnythingPlaying))]
+    private void StopAll() => _player.StopAll();
+
+    [RelayCommand]
+    private void DismissMessage() => Message = null;
+
+    [RelayCommand]
+    private void CloseEditor()
+    {
+        Edited = null;
+        IsEditingCollection = false;
+    }
+
+    [RelayCommand]
+    private void NewCollection()
+    {
+        _library.AddCollection();
+        EditCollection();
+    }
+
+    [RelayCommand]
+    private void EditCollection()
+    {
+        Edited = null;
+        IsConfirmingDelete = false;
+        IsEditingCollection = CanEditCollection;
+    }
+
+    [RelayCommand]
+    private void AskDeleteCollection() => IsConfirmingDelete = true;
+
+    [RelayCommand]
+    private void KeepCollection() => IsConfirmingDelete = false;
+
+    [RelayCommand]
+    private void DeleteCollection()
+    {
+        if (_library.Active is { } active)
+            _library.Delete(active);
+        CloseEditor();
+    }
+
+    partial void OnCategoryChanged(string value) => Refresh();
+
+    private void Refresh()
+    {
+        SoundCollection?[] wanted = [null, .. _library.Collections];
+        if (!Collections.Select(button => button.Collection).SequenceEqual(wanted))
+        {
+            Collections.Clear();
+            foreach (var collection in wanted)
+                Collections.Add(new CollectionButton(_library, collection));
+        }
+
+        foreach (var button in Collections)
+            button.Refresh();
+
+        var all = _library.GetSounds(_library.Active);
+        var shown = all.Where(sound => Category == AnyCategory || sound.Category == Category).ToList();
+
+        // The sound in the editor stays when you give it another category, so you can go on editing.
+        Tiles.SyncWith(
+            shown,
+            tile => tile.Sound.Id,
+            sound => sound.Id,
+            sound => Edited?.Sound == sound ? Edited : new SoundTileViewModel(this, _library, _player, _picker, sound),
+            (tile, _) => tile.Refresh());
+        if (Edited is { } edited)
+        {
+            if (!_library.Sounds.Contains(edited.Sound))
+                Edited = null;
+            else if (!Tiles.Contains(edited))
+                edited.Refresh();
+        }
+
+        if (!CanEditCollection)
+            IsEditingCollection = false;
+        OnPropertyChanged(nameof(CanEditCollection));
+        OnPropertyChanged(nameof(CollectionName));
+        ShowPlaying(_playing);
+        EmptyText = shown.Count > 0 ? null
+            : all.Count > 0 ? $"No sounds in {Category} here."
+            : _library.Sounds.Count > 0
+                ? "This collection is empty. Add sounds here, or open a sound in All sounds and tick this collection."
+                : "No sounds yet. Choose Add sounds, or drop MP3, WAV, FLAC or OGG files here.";
+    }
+
+    private void ShowPlaying(IReadOnlySet<string> playing)
+    {
+        _playing = playing;
+        IsAnythingPlaying = playing.Count > 0;
+        foreach (var tile in Tiles)
+            tile.IsPlaying = playing.Contains(tile.Sound.Id);
+        if (Edited is { } edited)
+            edited.IsPlaying = playing.Contains(edited.Sound.Id);
+    }
+
+    private void ShowFailure(SoundFailure failure)
+    {
+        var sound = _library.Sounds.FirstOrDefault(sound => sound.Id == failure.SoundId);
+        Message = sound is null ? failure.Message : $"{sound.Name} {failure.Message}";
+        Refresh();
+    }
+}
