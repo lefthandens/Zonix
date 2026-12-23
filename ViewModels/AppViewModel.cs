@@ -14,21 +14,40 @@ public sealed record DeviceOption(string? Id, string Name)
     public override string ToString() => Name;
 }
 
+/// <summary>The devices an app can move to.</summary>
+public sealed record DeviceChoices(IReadOnlyList<DeviceOption> Devices, string? DefaultId);
+
+/// <summary>
+/// A moved app gets a new card in another zone. This remembers to put the keyboard focus on that card,
+/// so keyboard users don't lose their place.
+/// </summary>
+public sealed class FocusAfterMove
+{
+    public string? AppKey { get; set; }
+}
+
 /// <summary>One app card.</summary>
 public sealed partial class AppViewModel : ObservableObject
 {
     /// <summary>After you move a slider, ignore older values still arriving from Windows for this long.</summary>
     private static readonly TimeSpan UserChangeHold = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>If the app has not moved after this long, stop saying that it is moving.</summary>
+    private static readonly TimeSpan MovingTimeout = TimeSpan.FromSeconds(5);
+
+    private readonly FocusAfterMove _focus;
     private readonly IAudioMixerService _mixer;
     private readonly AppOnDevice _target;
     private AppSnapshot _latest;
-    private IReadOnlyList<DeviceOption> _devices = [];
+    private DeviceChoices _devices = new([], null);
+    private DateTime _movingUntil;
+    private bool _isDropping;
     private DateTime _holdUntil;
     private bool _isApplyingSnapshot;
 
-    public AppViewModel(string deviceId, AppSnapshot snapshot, IAudioMixerService mixer, AppIconService icons)
+    public AppViewModel(string deviceId, AppSnapshot snapshot, IAudioMixerService mixer, AppIconService icons, FocusAfterMove focus)
     {
+        _focus = focus;
         _mixer = mixer;
         _latest = snapshot;
         _target = new AppOnDevice(deviceId, snapshot.Key);
@@ -49,6 +68,7 @@ public sealed partial class AppViewModel : ObservableObject
     public string Key { get; }
     public string Name { get; }
     public bool IsSystemSounds { get; }
+    public string ZoneDeviceId => _target.DeviceId;
 
     /// <summary>Windows has no setting to move its own system sounds.</summary>
     public bool CanMove => !IsSystemSounds;
@@ -62,6 +82,10 @@ public sealed partial class AppViewModel : ObservableObject
     /// <summary>True when the app keeps playing somewhere else than the chosen device.</summary>
     [ObservableProperty]
     public partial bool IgnoresRoute { get; private set; }
+
+    /// <summary>Shown while Windows is moving the app, otherwise null.</summary>
+    [ObservableProperty]
+    public partial string? MovingText { get; private set; }
 
     [ObservableProperty]
     public partial ImageSource? Icon { get; private set; }
@@ -77,7 +101,7 @@ public sealed partial class AppViewModel : ObservableObject
     [ObservableProperty]
     public partial double Level { get; private set; }
 
-    public void Update(AppSnapshot snapshot, IReadOnlyList<DeviceOption> devices)
+    public void Update(AppSnapshot snapshot, DeviceChoices devices)
     {
         _latest = snapshot;
         _devices = devices;
@@ -91,6 +115,9 @@ public sealed partial class AppViewModel : ObservableObject
         // Jump up at once and fall smoothly, like a real level meter.
         var level = Math.Max(levels.GetValueOrDefault(_target), Level * 0.82);
         Level = level < 0.002 ? 0 : level;
+
+        if (MovingText is not null && (DateTime.UtcNow >= _movingUntil || IgnoresRoute))
+            MovingText = null;
 
         if (_holdUntil != default && DateTime.UtcNow >= _holdUntil)
         {
@@ -124,14 +151,45 @@ public sealed partial class AppViewModel : ObservableObject
             return;
 
         _holdUntil = DateTime.UtcNow + UserChangeHold;
+        _focus.AppKey = _isDropping ? null : Key;
+        if ((value.Id ?? _devices.DefaultId) != ZoneDeviceId)
+        {
+            MovingText = $"Moving to {value.Name}…";
+            _movingUntil = DateTime.UtcNow + MovingTimeout;
+        }
+
         _mixer.MoveApp(_target, value.Id);
+    }
+
+    /// <summary>Called when the card is dropped on another zone.</summary>
+    public void MoveTo(string deviceId)
+    {
+        if (DeviceOptions.FirstOrDefault(o => o.Id == deviceId) is not { } device)
+            return;
+
+        _isDropping = true;
+        if (device == SelectedDevice)
+            OnSelectedDeviceChanged(device); // Already chosen, but the app is not there yet. Ask again.
+        else
+            SelectedDevice = device;
+        _isDropping = false;
+    }
+
+    /// <summary>True once, for the new card of an app that was moved with its device list.</summary>
+    public bool TakeFocusRequest()
+    {
+        if (_focus.AppKey != Key)
+            return false;
+
+        _focus.AppKey = null;
+        return true;
     }
 
     private void ApplyLatest()
     {
         _isApplyingSnapshot = true;
 
-        List<DeviceOption> options = [DeviceOption.SystemDefault, .. _devices];
+        List<DeviceOption> options = [DeviceOption.SystemDefault, .. _devices.Devices];
         var selected = options.Find(o => o.Id == _latest.RoutedDeviceId);
         if (selected is null)
         {

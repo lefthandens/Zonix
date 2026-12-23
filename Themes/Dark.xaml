@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Dark mode. Light.xaml and Dark.xaml must have the same keys. Accent0 to Accent4 are the zone colors. -->
+    <SolidColorBrush x:Key="WindowBrush" Color="#1B2130" />
+    <SolidColorBrush x:Key="ZoneBrush" Color="#242B3D" />
+    <SolidColorBrush x:Key="CardBrush" Color="#303950" />
+    <SolidColorBrush x:Key="CardEdgeBrush" Color="#3D4863" />
+    <SolidColorBrush x:Key="TextBrush" Color="#F1F4FB" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#C0CADF" />
+    <SolidColorBrush x:Key="TrackBrush" Color="#46516E" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#3D4863" />
+    <SolidColorBrush x:Key="HandleBrush" Color="#F1F4FB" />
+    <SolidColorBrush x:Key="FocusBrush" Color="#F1F4FB" />
+    <SolidColorBrush x:Key="WarningBrush" Color="#FF9C94" />
+    <SolidColorBrush x:Key="Accent0Brush" Color="#3FDDF0" />
+    <SolidColorBrush x:Key="Accent1Brush" Color="#FF7DBD" />
+    <SolidColorBrush x:Key="Accent2Brush" Color="#FFC24D" />
+    <SolidColorBrush x:Key="Accent3Brush" Color="#AC94FF" />
+    <SolidColorBrush x:Key="Accent4Brush" Color="#6FE296" />
+</ResourceDictionary>

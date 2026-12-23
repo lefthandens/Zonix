@@ -12,13 +12,18 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly IAudioMixerService _mixer;
     private readonly AppIconService _icons;
+    private readonly ThemeService _themes;
+    private readonly SettingsStore _settings;
+    private readonly FocusAfterMove _focus = new();
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _meterTimer;
 
-    public MainViewModel(IAudioMixerService mixer, AppIconService icons, Dispatcher dispatcher)
+    public MainViewModel(IAudioMixerService mixer, AppIconService icons, ThemeService themes, SettingsStore settings, Dispatcher dispatcher)
     {
         _mixer = mixer;
         _icons = icons;
+        _themes = themes;
+        _settings = settings;
         _dispatcher = dispatcher;
         _mixer.SnapshotChanged += snapshot => _dispatcher.InvokeAsync(() => Apply(snapshot));
         _mixer.RoutingFailed += message => _dispatcher.InvokeAsync(() => RoutingError = message);
@@ -32,6 +37,16 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     public ObservableCollection<ZoneViewModel> Zones { get; } = [];
+
+    public AppTheme Theme
+    {
+        get => _themes.Theme;
+        set
+        {
+            _themes.Theme = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>Shown in place of the zones: loading, no devices, or a problem. Null when all is well.</summary>
     [ObservableProperty]
@@ -67,12 +82,14 @@ public sealed partial class MainViewModel : ObservableObject
 
     private void Apply(MixerSnapshot snapshot)
     {
-        var devices = snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, $"{z.Name} ({z.HardwareName})")).ToList();
+        var devices = new DeviceChoices(
+            snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, $"{z.Name} ({z.HardwareName})")).ToList(),
+            snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
         Zones.SyncWith(
             snapshot.Zones,
             vm => vm.DeviceId,
             zone => zone.DeviceId,
-            zone => new ZoneViewModel(zone, _mixer, _icons),
+            zone => new ZoneViewModel(zone, GetZoneColor(zone.DeviceId), _mixer, _icons, _focus),
             (vm, zone) => vm.Update(zone, devices));
 
         StatusMessage = snapshot.Error
@@ -83,9 +100,23 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var levels = _mixer.Levels;
         foreach (var zone in Zones)
-        {
-            foreach (var app in zone.Apps)
-                app.Tick(levels);
-        }
+            zone.Tick(levels);
+    }
+
+    /// <summary>A device keeps its color forever. A new device gets the first color that no other device has.</summary>
+    private int GetZoneColor(string deviceId)
+    {
+        var colors = _settings.Current.ZoneColors;
+        if (colors.TryGetValue(deviceId, out var saved) && saved is >= 0 and < ZoneViewModel.ColorCount)
+            return saved;
+
+        var shown = Zones.Select(z => z.ColorIndex).ToHashSet();
+        var color = Enumerable.Range(0, ZoneViewModel.ColorCount)
+            .OrderBy(c => shown.Contains(c))
+            .ThenBy(c => colors.Values.Count(used => used == c))
+            .First();
+        colors[deviceId] = color;
+        _settings.Save();
+        return color;
     }
 }

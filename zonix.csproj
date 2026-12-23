@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Zonix</AssemblyName>
     <RootNamespace>Zonix</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>Zonix</Product>
     <Description>Every sound in its zone.</Description>
   </PropertyGroup>
