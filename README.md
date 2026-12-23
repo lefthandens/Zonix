@@ -3,17 +3,20 @@
 Zonix is a sound mixer for Windows. Every speaker or headset is a **zone**, and you choose which zone each app
 or Chrome tab plays in. For example: games on your headset, Spotify on your speakers.
 
+[![Download for Windows](Assets/download-button.svg)](https://github.com/lefthandens/Zonix/releases/latest/download/Zonix.zip)
+
 ## Start
 
 You need Windows 10 or 11 (64-bit). Nothing else has to be installed, except VB-CABLE if you want
 [noise reduction or sounds in voice chat](#virtual-microphone).
 
-1. Put the `publish` folder where you want to keep it, for example `Documents\Zonix`. Keep `Zonix.exe` and
-   `chrome-extension` together.
-2. Open `Zonix.exe`.
+1. Click **Download for Windows** above. You get `Zonix.zip`.
+2. Right-click it and choose **Extract All**. Put the `Zonix` folder where you want to keep it, for example in
+   `Documents`. Keep `Zonix.exe` and `chrome-extension` together.
+3. Open `Zonix.exe`.
 
-Windows may say "Windows protected your PC", because the file isn't signed with a paid certificate. If you built it
-yourself, choose **More info**, then **Run anyway**. With Smart App Control on, Windows can block it completely.
+Windows may say "Windows protected your PC", because the file isn't signed with a paid certificate. Choose
+**More info**, then **Run anyway**. With Smart App Control on, Windows can block it completely.
 
 ## Use
 
