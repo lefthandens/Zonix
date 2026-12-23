@@ -1,4 +1,5 @@
 using Zonix.Audio;
+using Zonix.ViewModels;
 
 namespace Zonix.Tests;
 
@@ -99,6 +100,21 @@ public sealed class VoiceTests
         Assert.Null(problem);
         Assert.InRange(GetLoudness(heard[96000..]), 0, GetLoudness(noise[96000..]) / 4); // At least 12 dB less.
     }
+
+    [Fact]
+    public void A_virtual_cable_is_hidden_until_sound_goes_there()
+    {
+        var cable = new ZoneSnapshot("c", "CABLE Input", "VB-Audio Virtual Cable", false, []);
+        Assert.False(MainViewModel.IsUseful(cable, hasTabs: false));
+        Assert.False(MainViewModel.IsUseful(cable with { Apps = [MakeApp(isSystemSounds: true)] }, hasTabs: false));
+
+        Assert.True(MainViewModel.IsUseful(cable with { IsDefault = true }, hasTabs: false));
+        Assert.True(MainViewModel.IsUseful(cable with { Apps = [MakeApp(isSystemSounds: false)] }, hasTabs: false));
+        Assert.True(MainViewModel.IsUseful(cable, hasTabs: true));
+        Assert.True(MainViewModel.IsUseful(new ZoneSnapshot("s", "Speakers", "Realtek", false, []), hasTabs: false));
+    }
+
+    private static AppSnapshot MakeApp(bool isSystemSounds) => new("a", "a", null, isSystemSounds, 1f, false, null, false);
 
     [Theory]
     [InlineData("CABLE Input (VB-Audio Virtual Cable)", true)]

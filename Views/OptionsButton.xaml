@@ -20,6 +20,7 @@
                     <CheckBox x:Name="StartupBox" Content="Start with Windows, in the tray" IsChecked="{Binding StartWithWindows}" />
                     <TextBlock Text="{Binding StartupProblem}" Style="{StaticResource Problem}" />
                     <CheckBox Content="Move to the tray when minimized" Margin="0,10,0,0" IsChecked="{Binding MinimizeToTray}" />
+                    <CheckBox Content="Show virtual cables in the mixer" Margin="0,10,0,0" IsChecked="{Binding ShowVirtualDevices}" />
 
                     <TextBlock Text="Keyboard shortcuts" FontWeight="SemiBold" Margin="0,20,0,4" />
                     <TextBlock TextWrapping="Wrap" FontSize="12" Margin="0,0,0,6" Foreground="{DynamicResource SecondaryTextBrush}"

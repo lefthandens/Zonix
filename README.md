@@ -25,6 +25,7 @@ yourself, choose **More info**, then **Run anyway**. With Smart App Control on, 
 | Keep different setups | Choose a profile (Everyday, Gaming, Work, Music). It remembers every change you make while it's active |
 | Use keyboard shortcuts | **Settings**, click a box, press the keys, for example Ctrl+Alt+1 |
 | Hide Zonix | Minimize it. It stays next to the clock, maybe behind the **^** arrow |
+| See VB-CABLE in the mixer | **Settings**, **Show virtual cables in the mixer**. Otherwise a cable appears only while it's your default output or an app plays there |
 | Start with Windows | **Settings**, **Start with Windows, in the tray** |
 | Close Zonix | The **X** button, or right-click the tray icon and choose **Exit** |
 

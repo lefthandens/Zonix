@@ -18,6 +18,9 @@ public sealed class AppSettings
 
     public bool MinimizeToTray { get; set; } = true;
 
+    /// <summary>Show devices such as CABLE Input in the mixer, also when nothing plays there.</summary>
+    public bool ShowVirtualDevices { get; set; }
+
     /// <summary>The message about the tray is shown once.</summary>
     public bool TrayHintShown { get; set; }
 

@@ -59,6 +59,11 @@ public sealed partial class MainViewModel : ObservableObject
                 SoundDeck.SetVoiceChat(MicZone.VoiceChat);
         };
         Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute, player.StopAll);
+        Options.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OptionsViewModel.ShowVirtualDevices))
+                RefreshCards();
+        };
         _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
         {
             _tabs = tabs;
@@ -185,14 +190,18 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var snapshot = _snapshot;
         var tabsByZone = _tabs.ToLookup(tab => GetTabZone(tab)?.DeviceId);
+        List<DeviceOption> all = [.. snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName))];
+        var shown = snapshot.Zones
+            .Where(zone => _settings.Current.ShowVirtualDevices || IsUseful(zone, tabsByZone.Contains(zone.DeviceId)))
+            .ToList();
         var devices = new DeviceChoices(
-            snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName)).ToList(),
+            all.Where(option => shown.Any(zone => zone.DeviceId == option.Id)).ToList(),
             snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
-        SoundDeck.SetDevices(devices.Devices);
-        MicZone.SetOutputs(devices.Devices, snapshot.Zones.Any(zone =>
+        SoundDeck.SetDevices(all);
+        MicZone.SetOutputs(all, snapshot.Zones.Any(zone =>
             (zone.IsDefault || zone.IsCallDefault) && VirtualDevice.IsVirtual(zone.FullName)));
         Zones.SyncWith(
-            snapshot.Zones,
+            shown,
             vm => vm.DeviceId,
             zone => zone.DeviceId,
             zone => new ZoneViewModel(zone, GetZoneColor(zone.DeviceId), _profiles, _icons, _focus),
@@ -202,6 +211,12 @@ public sealed partial class MainViewModel : ObservableObject
         StatusMessage = snapshot.Error
             ?? (Zones.Count == 0 ? "No speakers or headphones found. Connect one and it will appear here." : null);
     }
+
+    /// <summary>
+    /// A virtual cable is only in the way, unless your sound goes there. Then hiding it would hide those apps too.
+    /// </summary>
+    internal static bool IsUseful(ZoneSnapshot zone, bool hasTabs) =>
+        !VirtualDevice.IsVirtual(zone.FullName) || zone.IsDefault || hasTabs || zone.Apps.Any(app => !app.IsSystemSounds);
 
     private bool HasMovedTabs => _tabs.Any(tab => tab.Device is not null);
 

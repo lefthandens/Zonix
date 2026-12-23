@@ -84,6 +84,17 @@ public sealed partial class OptionsViewModel : ObservableObject
         }
     }
 
+    public bool ShowVirtualDevices
+    {
+        get => _settings.Current.ShowVirtualDevices;
+        set
+        {
+            _settings.Current.ShowVirtualDevices = value;
+            _settings.Save();
+            OnPropertyChanged();
+        }
+    }
+
     public bool StartWithWindows
     {
         get
