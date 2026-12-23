@@ -12,7 +12,7 @@ public interface IMicrophoneService : IDisposable
     void Start();
 
     /// <summary>
-    /// Turn on while the microphones are on screen. Otherwise Zonix only reacts to devices that come and go.
+    /// Turn on while the microphones are on screen. Otherwise Zonix looks for changed volumes less often.
     /// </summary>
     bool IsWatching { get; set; }
 

@@ -19,6 +19,8 @@ public partial class App : Application
     private AudioDeviceService? _devices;
     private AudioMixerService? _mixer;
     private MicrophoneService? _microphones;
+    private PushToTalk? _talk;
+    private VoiceService? _voice;
     private SoundPlayer? _player;
     private SoundDeckStore? _soundDeck;
     private ThemeService? _themes;
@@ -51,13 +53,15 @@ public partial class App : Application
         _devices = new AudioDeviceService();
         _mixer = new AudioMixerService(_devices, new AppRoutingService());
         _microphones = new MicrophoneService(_devices);
+        _talk = new PushToTalk(_microphones, _settings);
+        _voice = new VoiceService(_devices);
         _player = new SoundPlayer(_devices);
         _soundDeck = new SoundDeckStore();
         _browser = new BrowserLink(_settings);
         _hotkeys = new HotkeyService();
 
         var main = new MainViewModel(
-            _mixer, _microphones, new SoundLibrary(_soundDeck, AppFolders.Sounds), _player, _browser,
+            _mixer, _microphones, _talk, _voice, new SoundLibrary(_soundDeck, AppFolders.Sounds), _player, _browser,
             new AppIconService(), _themes, _settings, _hotkeys, new StartupService(Environment.ProcessPath), Dispatcher);
         var window = new MainWindow(main);
         MainWindow = window;
@@ -73,6 +77,8 @@ public partial class App : Application
 
         _mixer.Start();
         _microphones.Start();
+        _talk.Start();
+        _voice.Start();
         _player.Start();
         _browser.Start();
     }
@@ -84,6 +90,8 @@ public partial class App : Application
         _browser?.Dispose();
         _themes?.Dispose();
         _mixer?.Dispose();
+        _voice?.Dispose();
+        _talk?.Dispose(); // Before the microphones, which still have to unmute.
         _microphones?.Dispose();
         _player?.Dispose();
         _devices?.Dispose(); // After the ones that use it.

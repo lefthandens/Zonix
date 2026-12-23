@@ -45,6 +45,8 @@
     <!-- Pinned: Windows Smart App Control blocks the newer 3.x files, which are unsigned and less known. -->
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
     <PackageReference Include="NVorbis" Version="0.10.5" />
+    <!-- Only for its rnnoise.dll. Audio/VoiceEffects.cs calls that directly. -->
+    <PackageReference Include="YellowDogMan.RRNoise.NET" Version="0.1.9" ExcludeAssets="compile" />
   </ItemGroup>
 
 </Project>

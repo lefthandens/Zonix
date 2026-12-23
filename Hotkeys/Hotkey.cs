@@ -19,6 +19,12 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
         new[] { ModifierKeys.Control, ModifierKeys.Alt, ModifierKeys.Shift }.Count(m => Modifiers.HasFlag(m)) < 2
         && Key is not (>= Key.F13 and <= Key.F24);
 
+    /// <summary>What is wrong with this as a talk key, or null when it can be used.</summary>
+    public string? SingleKeyProblem =>
+        !KeyNames.ContainsKey(Key) ? "Use a letter, a number, an arrow or an F key."
+        : Modifiers != ModifierKeys.None ? "Use one key, without Ctrl, Alt or Shift."
+        : null;
+
     /// <param name="allowsSimple">True for sounds, which may use an F key without holding two other keys.</param>
     public string? GetProblem(bool allowsSimple)
     {
@@ -43,7 +49,14 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
     }
 
     /// <summary>Reads text such as "Ctrl+Alt+1". Returns null when it is not a usable combination.</summary>
-    public static Hotkey? Parse(string? text, bool allowsSimple = false)
+    public static Hotkey? Parse(string? text, bool allowsSimple = false) =>
+        Read(text) is { } hotkey && hotkey.GetProblem(allowsSimple) is null ? hotkey : null;
+
+    /// <summary>Reads a talk key, such as "V". Returns null when it can't be used.</summary>
+    public static Hotkey? ParseSingleKey(string? text) =>
+        Read(text) is { SingleKeyProblem: null } hotkey ? hotkey : null;
+
+    private static Hotkey? Read(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return null;
@@ -62,8 +75,7 @@ public sealed record Hotkey(ModifierKeys Modifiers, Key Key)
         }
 
         var key = KeyNames.FirstOrDefault(entry => entry.Value.Equals(parts[^1], StringComparison.OrdinalIgnoreCase)).Key;
-        var hotkey = new Hotkey(modifiers, key);
-        return hotkey.GetProblem(allowsSimple) is null ? hotkey : null;
+        return new Hotkey(modifiers, key);
     }
 
     public override string ToString()

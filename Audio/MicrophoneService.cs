@@ -13,6 +13,9 @@ public sealed class MicrophoneService : IMicrophoneService
 {
     /// <summary>How often to look for changes made in Windows or other apps, while you are watching.</summary>
     private static readonly TimeSpan WatchInterval = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>Otherwise look less often. Push-to-talk must know whether you muted the microphone yourself.</summary>
+    private static readonly TimeSpan IdleInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(3);
 
     private readonly IAudioDeviceService _finder;
@@ -103,7 +106,7 @@ public sealed class MicrophoneService : IMicrophoneService
     {
         while (!_stopping)
         {
-            var wait = _isWatching ? WatchInterval : Timeout.InfiniteTimeSpan;
+            var wait = _isWatching ? WatchInterval : IdleInterval;
             try
             {
                 if (_refreshRequested)

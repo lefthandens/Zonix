@@ -10,6 +10,9 @@ public sealed class Profile
 
     /// <summary>What to do with each app, by app key.</summary>
     public Dictionary<string, AppRule> Rules { get; set; } = [];
+
+    /// <summary>Missing only in files from older versions, until they are repaired.</summary>
+    public MicSettings Mic { get; set; } = null!;
 }
 
 /// <summary>What Zonix remembers about one app. Anything left empty is something you never changed.</summary>

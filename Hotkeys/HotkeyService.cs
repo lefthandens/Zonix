@@ -7,7 +7,8 @@ namespace Zonix.Hotkeys;
 
 /// <summary>A shortcut and what it does.</summary>
 /// <param name="Name">Shown when you try to use the same keys for something else.</param>
-public sealed record HotkeyAction(Hotkey Hotkey, string Name, Action Action);
+/// <param name="Action">Null only keeps the keys from being used twice. Other programs still get them.</param>
+public sealed record HotkeyAction(Hotkey Hotkey, string Name, Action? Action);
 
 /// <summary>Global shortcuts for all parts of Zonix.</summary>
 public interface IHotkeyService
@@ -97,6 +98,8 @@ public sealed class HotkeyService : IHotkeyService, IDisposable
         var taken = new HashSet<Hotkey>();
         foreach (var (hotkey, _, action) in _wanted.SelectMany(entry => entry.Hotkeys))
         {
+            if (action is null)
+                continue;
             if (Register(FirstId + _actions.Count, hotkey))
             {
                 _actions.Add(action);

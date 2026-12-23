@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
+using System.Windows.Input;
 using Zonix.Audio;
+using Zonix.Hotkeys;
 using Zonix.Profiles;
 using Zonix.Services;
 using Zonix.ViewModels;
@@ -45,12 +47,18 @@ public sealed class MicZoneTests : IDisposable
     private readonly TempFolder _folder = new();
     private readonly SettingsStore _settings;
     private readonly FakeMicrophones _service = new();
+    private readonly FakeVoice _voice = new();
+    private readonly FakeHotkeys _hotkeys = new();
+    private readonly HashSet<int> _keysDown = [];
+    private readonly PushToTalk _talk;
     private readonly MicZoneViewModel _page;
+    private DateTime _now = DateTime.UtcNow;
 
     public MicZoneTests()
     {
         _settings = new SettingsStore(_folder.FullName);
-        _page = new MicZoneViewModel(_service, _settings, Dispatcher.CurrentDispatcher);
+        _talk = new PushToTalk(_service, _settings, _keysDown.Contains);
+        _page = new MicZoneViewModel(_service, _talk, _voice, _hotkeys, _settings, Dispatcher.CurrentDispatcher);
     }
 
     public void Dispose()
@@ -71,7 +79,7 @@ public sealed class MicZoneTests : IDisposable
         Assert.Equal(80, _page.Volume);
         Assert.Null(_page.StatusMessage);
         Assert.Empty(_service.Requests);
-        Assert.Null(_settings.Current.Microphone);
+        Assert.Null(_settings.Current.Active.Mic.Device);
     }
 
     [Fact]
@@ -101,7 +109,7 @@ public sealed class MicZoneTests : IDisposable
     {
         Show(Array, Headset);
         Choose("headset");
-        Assert.Equal(new RuleDevice("headset", "Headset (UGREEN)"), _settings.Current.Microphone);
+        Assert.Equal(new RuleDevice("headset", "Headset (UGREEN)"), _settings.Current.Active.Mic.Device);
 
         Show(Array);
         Assert.Equal("Microphone Array", _page.Name);
@@ -116,7 +124,7 @@ public sealed class MicZoneTests : IDisposable
     [Fact]
     public void A_microphone_with_a_new_ID_is_recognized_by_name()
     {
-        _settings.Current.Microphone = new RuleDevice("old", "Headset (UGREEN)");
+        _settings.Current.Active.Mic = new MicSettings { Device = new RuleDevice("old", "Headset (UGREEN)") };
         Show(Array, Headset);
         Assert.Equal("Headset", _page.Name);
         Assert.Equal("headset", _page.SelectedOption?.Id);
@@ -190,7 +198,203 @@ public sealed class MicZoneTests : IDisposable
         using var folder = new TempFolder();
         System.IO.File.WriteAllText(folder.SettingsFile, json);
         using var store = new SettingsStore(folder.FullName);
+        Assert.Null(store.Current.Active.Mic.Device);
+    }
+
+    private const int V = 0x56;
+    private static readonly Microphone Cable =
+        new("cable", "CABLE Output", "VB-Audio Virtual Cable", false, false, false, 1f, false);
+
+    private void UseTalkKey(TalkMode mode)
+    {
+        _page.SelectedTalkOption = _page.TalkOptions.Single(option => option.Mode == mode);
+        _page.PressTalkKeyCommand.Execute(new Hotkey(ModifierKeys.None, Key.V));
+    }
+
+    /// <summary>Moves the clock and looks at the key.</summary>
+    private void Look(bool isDown, int milliseconds = 10)
+    {
+        if (isDown)
+            _keysDown.Add(V);
+        else
+            _keysDown.Clear();
+        _now += TimeSpan.FromMilliseconds(milliseconds);
+        _talk.Look(_now);
+    }
+
+    [Fact]
+    public void Holding_the_key_opens_the_microphone()
+    {
+        Show(Array);
+        UseTalkKey(TalkMode.Hold);
+        Assert.Equal("Muted. Hold V to talk.", _page.TalkStatus);
+        Look(false);
+        Look(true);
+        Look(false, 100); // Still on, for the end of the word.
+        Assert.Equal(["mute array True", "mute array False"], _service.Requests);
+        Look(false, 150);
+        Assert.Equal("mute array True", _service.Requests[^1]);
+        Assert.Equal(3, _service.Requests.Count);
+    }
+
+    [Fact]
+    public void In_the_other_mode_each_press_switches()
+    {
+        Show(Array);
+        UseTalkKey(TalkMode.Toggle);
+        Look(false);
+        Look(true);
+        Look(true, 300); // Holding it changes nothing.
+        Look(false);
+        Assert.Equal(["mute array True", "mute array False"], _service.Requests);
+        Look(true);
+        Assert.Equal("mute array True", _service.Requests[^1]);
+    }
+
+    [Fact]
+    public void Without_a_key_nothing_is_muted()
+    {
+        Show(Array);
+        _page.SelectedTalkOption = _page.TalkOptions.Single(option => option.Mode == TalkMode.Hold);
+        Look(false);
+        Assert.Empty(_service.Requests);
+        Assert.StartsWith("Choose a key", _page.TalkStatus);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Turning_it_off_gives_the_microphone_its_own_state_back(bool wasMuted)
+    {
+        Show(Array with { IsMuted = wasMuted });
+        UseTalkKey(TalkMode.Hold);
+        Look(false);
+        _page.SelectedTalkOption = _page.TalkOptions[0];
+        Look(true);
+        Assert.Equal($"mute array {wasMuted}", _service.Requests[^1]);
+        Assert.Empty(_settings.Current.MutedByZonix);
+    }
+
+    [Fact]
+    public void Closing_Zonix_gives_the_microphone_back()
+    {
+        Show(Array);
+        UseTalkKey(TalkMode.Hold);
+        Look(false);
+        _talk.Dispose();
+        Assert.Equal("mute array False", _service.Requests[^1]);
+        Assert.Empty(_settings.Current.MutedByZonix);
+    }
+
+    [Fact]
+    public void After_a_crash_or_unplugging_the_microphone_is_unmuted_when_it_is_there()
+    {
+        _settings.Current.MutedByZonix["headset"] = false;
+        Show(Array);
+        Assert.Empty(_service.Requests);
+        Show(Array, Headset with { IsMuted = true });
+        Assert.Equal(["mute headset False"], _service.Requests);
+        Assert.Empty(_settings.Current.MutedByZonix);
+    }
+
+    [Fact]
+    public void The_talk_key_must_be_one_free_key()
+    {
+        Show(Array);
+        _hotkeys.Set("deck", [new HotkeyAction(new Hotkey(ModifierKeys.None, Key.F6), "Airhorn", () => { })]);
+        _page.PressTalkKeyCommand.Execute(new Hotkey(ModifierKeys.None, Key.F6));
+        Assert.Equal("F6 is already used for Airhorn.", _page.TalkKeyProblem);
+        _page.PressTalkKeyCommand.Execute(new Hotkey(ModifierKeys.Control, Key.V));
+        Assert.StartsWith("Use one key", _page.TalkKeyProblem);
+        Assert.Null(_page.TalkKey);
+
+        UseTalkKey(TalkMode.Hold);
+        Assert.Null(_page.TalkKeyProblem);
+        Assert.Equal("push-to-talk", _hotkeys.FindUse(new Hotkey(ModifierKeys.None, Key.V), "deck"));
+    }
+
+    [Fact]
+    public void Each_profile_has_its_own_microphone_settings()
+    {
+        Show(Array, Headset);
+        _page.Volume = 30;
+        UseTalkKey(TalkMode.Hold);
+        Look(false);
+
+        _settings.Current.ActiveProfile = "Work";
+        _page.UpdateProfile();
+        Assert.False(_page.UsesTalkKey);
+        Assert.Equal("mute array False", _service.Requests[^1]); // And no volume, because Work never had one.
+
+        _settings.Current.ActiveProfile = "Everyday";
+        _page.UpdateProfile();
+        Assert.True(_page.IsTalkKeyActive);
+        Assert.Equal("volume array 30", _service.Requests[^1]);
+    }
+
+    [Fact]
+    public void The_microphone_of_an_older_version_goes_to_every_profile()
+    {
+        using var folder = new TempFolder();
+        System.IO.File.WriteAllText(folder.SettingsFile, """{ "Microphone": { "Id": "x", "Name": "Mic (USB)" } }""");
+        using var store = new SettingsStore(folder.FullName);
+        Assert.All(store.Current.Profiles, profile => Assert.Equal(new RuleDevice("x", "Mic (USB)"), profile.Mic.Device));
         Assert.Null(store.Current.Microphone);
+    }
+
+    [Fact]
+    public void Impossible_microphone_settings_are_repaired()
+    {
+        using var folder = new TempFolder();
+        System.IO.File.WriteAllText(folder.SettingsFile,
+            """{ "MutedByZonix": null, "VirtualOutput": { "Id": "" }, "Profiles": [ { "Name": "A", "Mic": { "Volume": 900, "TalkMode": 7, "TalkKey": "Ctrl+V", "GateLevel": -4 } } ] }""");
+        using var store = new SettingsStore(folder.FullName);
+        Assert.Equal(new MicSettings { Volume = 100, GateLevel = 0 }, store.Current.Active.Mic);
+        Assert.Empty(store.Current.MutedByZonix);
+        Assert.Null(store.Current.VirtualOutput);
+    }
+
+    [Fact]
+    public void The_voice_goes_only_to_a_virtual_device()
+    {
+        Show(Array, Cable);
+        _page.SetOutputs([new("s", "Speakers (Realtek)")]);
+        _page.IsSending = true;
+        Assert.False(_page.HasVirtualOutput);
+        Assert.Null(_voice.Route);
+
+        _page.SetOutputs([new("s", "Speakers (Realtek)"), new("c", "CABLE Input (VB-Audio Virtual Cable)")]);
+        Assert.Equal(new VoiceRoute("array", "c"), _voice.Route);
+        _page.ShowVoiceStatus(new VoiceStatus(true, null, null));
+        Assert.Contains("CABLE Output (VB-Audio Virtual Cable)", _page.SendingText);
+
+        _page.IsSending = false;
+        Assert.Null(_voice.Route);
+        Assert.Null(_page.SendingText);
+    }
+
+    [Fact]
+    public void A_virtual_microphone_never_hears_itself()
+    {
+        Show(Array, Cable);
+        _page.SetOutputs([new("c", "CABLE Input (VB-Audio Virtual Cable)")]);
+        _page.IsSending = true;
+        Choose("cable");
+        Assert.Null(_voice.Route);
+        Assert.StartsWith("Choose your real microphone", _page.SendingProblem);
+    }
+
+    private sealed class FakeVoice : IVoiceService
+    {
+#pragma warning disable CS0067 // The tests hand over the status themselves.
+        public event Action<VoiceStatus>? StatusChanged;
+#pragma warning restore CS0067
+
+        public VoiceRoute? Route { get; set; }
+        public VoiceEffects Effects { get; set; } = new(false, false, 0);
+        public bool IsGateOpen => false;
+        public void Start() { }
+        public void Dispose() { }
     }
 
     private sealed class FakeMicrophones : IMicrophoneService

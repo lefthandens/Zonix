@@ -35,7 +35,8 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _isWindowVisible = true;
 
     public MainViewModel(
-        IAudioMixerService mixer, IMicrophoneService microphones, SoundLibrary sounds, ISoundPlayer player,
+        IAudioMixerService mixer, IMicrophoneService microphones, PushToTalk talk, IVoiceService voice,
+        SoundLibrary sounds, ISoundPlayer player,
         BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings,
         HotkeyService hotkeys, StartupService startup, Dispatcher dispatcher)
     {
@@ -48,7 +49,8 @@ public sealed partial class MainViewModel : ObservableObject
         _profiles.Changed += RefreshCards;
         Profiles = new ProfilesViewModel(_profiles);
         Chrome = new ChromeViewModel(browser, dispatcher);
-        MicZone = new MicZoneViewModel(microphones, settings, dispatcher);
+        MicZone = new MicZoneViewModel(microphones, talk, voice, hotkeys, settings, dispatcher);
+        _profiles.Changed += MicZone.UpdateProfile;
         SoundDeck = new SoundDeckViewModel(sounds, player, new FilePicker(), hotkeys, dispatcher);
         Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute, player.StopAll);
         _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
@@ -181,6 +183,7 @@ public sealed partial class MainViewModel : ObservableObject
             snapshot.Zones.Select(z => new DeviceOption(z.DeviceId, z.FullName)).ToList(),
             snapshot.Zones.FirstOrDefault(z => z.IsDefault)?.DeviceId);
         SoundDeck.SetDevices(devices.Devices);
+        MicZone.SetOutputs(devices.Devices);
         Zones.SyncWith(
             snapshot.Zones,
             vm => vm.DeviceId,

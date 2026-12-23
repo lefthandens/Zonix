@@ -141,7 +141,9 @@ public sealed class SingleInstanceTests
         Assert.True(shown.Wait(TimeSpan.FromSeconds(5)));
 
         first.Dispose();
-        using var next = SingleInstance.TryStart(name, () => { });
-        Assert.NotNull(next);
+        // Windows lets go of the name a moment later.
+        SingleInstance? next = null;
+        Assert.True(SpinWait.SpinUntil(() => (next = SingleInstance.TryStart(name, () => { })) is not null, TimeSpan.FromSeconds(5)));
+        next!.Dispose();
     }
 }

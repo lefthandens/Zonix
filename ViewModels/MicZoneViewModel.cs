@@ -3,6 +3,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Zonix.Audio;
+using Zonix.Hotkeys;
 using Zonix.Profiles;
 using Zonix.Services;
 
@@ -17,6 +18,9 @@ public sealed partial class MicZoneViewModel : ObservableObject
     private static readonly TimeSpan UserChangeHold = TimeSpan.FromMilliseconds(500);
 
     private readonly IMicrophoneService _service;
+    private readonly PushToTalk _talk;
+    private readonly IVoiceService _voice;
+    private readonly IHotkeyService _hotkeys;
     private readonly SettingsStore _settings;
 
     /// <summary>Bluetooth microphones you chose to measure since Zonix started.</summary>
@@ -24,16 +28,24 @@ public sealed partial class MicZoneViewModel : ObservableObject
 
     private MicrophoneSnapshot _snapshot = new([], null, null);
     private Microphone? _current;
+    private Profile _shownProfile;
     private DateTime _holdUntil;
     private float _recentPeak;
     private bool _isVisible;
     private bool _isApplyingState;
 
-    public MicZoneViewModel(IMicrophoneService service, SettingsStore settings, Dispatcher dispatcher)
+    public MicZoneViewModel(
+        IMicrophoneService service, PushToTalk talk, IVoiceService voice, IHotkeyService hotkeys,
+        SettingsStore settings, Dispatcher dispatcher)
     {
         _service = service;
+        _talk = talk;
+        _voice = voice;
+        _hotkeys = hotkeys;
         _settings = settings;
-        _service.SnapshotChanged += snapshot => dispatcher.InvokeAsync(() => Apply(snapshot));
+        _shownProfile = settings.Current.Active;
+        _talk.TalkingChanged += isTalking => dispatcher.InvokeAsync(() => IsTalking = isTalking);
+        _voice.StatusChanged += status => dispatcher.InvokeAsync(() => ShowVoiceStatus(status));        _service.SnapshotChanged += snapshot => dispatcher.InvokeAsync(() => Apply(snapshot));
     }
 
     [ObservableProperty]
@@ -92,6 +104,25 @@ public sealed partial class MicZoneViewModel : ObservableObject
         UpdateMeasuring();
     }
 
+    /// <summary>Call when profiles change. A profile you switch to brings its own microphone settings.</summary>
+    public void UpdateProfile()
+    {
+        if (_settings.Current.Active == _shownProfile)
+            return;
+
+        _shownProfile = _settings.Current.Active;
+        TalkKeyProblem = null;
+        Refresh();
+        if (_current is not null && WaitingText is null && Mic.Volume is { } volume)
+            _service.SetVolume(_current.Id, volume / 100f);
+    }
+
+    internal void ShowVoiceStatus(VoiceStatus status)
+    {
+        _voiceStatus = status;
+        UpdateSending();
+    }
+
     /// <summary>Called about 30 times a second while the page is visible.</summary>
     public void Tick()
     {
@@ -101,6 +132,7 @@ public sealed partial class MicZoneViewModel : ObservableObject
             ShowVolume();
         }
 
+        ShowGate();
         if (_service.MeasuredId is null || MeterProblem is not null)
             return;
 
@@ -156,9 +188,7 @@ public sealed partial class MicZoneViewModel : ObservableObject
         if (_isApplyingState || value is null)
             return;
 
-        _settings.Current.Microphone = value.Id is null ? null : new RuleDevice(value.Id, value.Name);
-        _settings.Save();
-        Refresh();
+        Change(mic => mic with { Device = value.Id is null ? null : new RuleDevice(value.Id, value.Name) });
     }
 
     partial void OnVolumeChanged(double value)
@@ -168,6 +198,8 @@ public sealed partial class MicZoneViewModel : ObservableObject
 
         _holdUntil = DateTime.UtcNow + UserChangeHold;
         _service.SetVolume(_current.Id, (float)(value / 100));
+        if (WaitingText is null)
+            Remember(mic => mic with { Volume = (int)Math.Round(value) });
     }
 
     partial void OnIsMutedChanged(bool value)
@@ -183,7 +215,7 @@ public sealed partial class MicZoneViewModel : ObservableObject
     private void Refresh()
     {
         var microphones = _snapshot.Microphones;
-        var wanted = _settings.Current.Microphone;
+        var wanted = Mic.Device;
         var chosen = Find(wanted);
         var previousId = _current?.Id;
         _current = chosen ?? microphones.FirstOrDefault(mic => mic.IsDefault) ?? microphones.FirstOrDefault();
@@ -208,6 +240,9 @@ public sealed partial class MicZoneViewModel : ObservableObject
         MeterProblem = _snapshot.MeterError;
         Name = _current?.Name ?? "";
         Details = _current is null ? "" : Describe(_current);
+        ShowChoices();
+        UpdateTalking();
+        UpdateSending();
         if (DateTime.UtcNow >= _holdUntil)
             ShowVolume();
         UpdateMeasuring();
@@ -228,10 +263,12 @@ public sealed partial class MicZoneViewModel : ObservableObject
     private void UpdateMeasuring()
     {
         // Listening makes many Bluetooth headsets switch to call quality, so that needs your permission first.
-        AsksToMeasure = _current is { IsBluetooth: true } mic && !IsMuted && !_allowedBluetooth.Contains(mic.Id);
+        // With push-to-talk, mute changes with every word, so the microphone stays open.
+        var isSilent = IsMuted && !IsTalkKeyActive;
+        AsksToMeasure = _current is { IsBluetooth: true } mic && !isSilent && !_allowedBluetooth.Contains(mic.Id);
 
         // A muted microphone gives only silence, so there is no reason to open it.
-        var id = _isVisible && !IsMuted && !AsksToMeasure ? _current?.Id : null;
+        var id = _isVisible && !isSilent && !AsksToMeasure ? _current?.Id : null;
         if (id != _service.MeasuredId)
         {
             _service.MeasuredId = id;
@@ -240,7 +277,7 @@ public sealed partial class MicZoneViewModel : ObservableObject
         }
 
         if (id is null || MeterProblem is not null)
-            LevelText = IsMuted ? "Muted" : "Not measuring";
+            LevelText = isSilent ? "Muted" : "Not measuring";
     }
 
     /// <summary>Looks at the ID first, then the name, because Windows can give a device a new ID.</summary>

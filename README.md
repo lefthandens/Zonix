@@ -37,10 +37,36 @@ Choose **MicZone** at the top to pick a microphone, set its volume, mute it, and
 - **Volume and mute belong to Windows**, so they normally count for every app that uses that microphone, and they stay
   after you close Zonix. A few apps change the volume themselves.
 - **Your choice of microphone is for Zonix only.** Discord and games keep their own microphone setting.
-- **Privacy.** To measure the level, Zonix opens the microphone while you see the MicZone page, and Windows shows its
-  microphone icon. The sound is measured and dropped right away. It is never recorded, saved or sent.
-- **Bluetooth headsets** may play sound in lower quality while their microphone is on, so Zonix asks first.
+- **Privacy.** Zonix opens the microphone while you see the MicZone page, to measure the level, and all the time while
+  you send your voice to a virtual microphone. Windows then shows its microphone icon. Sound is never recorded, saved or
+  sent over the internet.
+- **Profiles** remember the microphone, its volume, push-to-talk and noise reduction. They don't remember mute.
+- **Bluetooth headsets** may play sound in lower quality while their microphone is on, so Zonix asks before it measures.
+  Sending your voice to a virtual microphone also keeps the headset's microphone on.
 
+### Push-to-talk
+
+Under **Push-to-talk**, choose **Hold a key to talk** or **Press a key to turn on or off**, click the box and press one
+key, for example V. Your microphone is then muted for every app until you use the key, also while Zonix is in the tray.
+
+- The key keeps working in your game. Typing it in a chat also opens your microphone.
+- When you turn push-to-talk off or close Zonix, your microphone goes back to how it was. If Zonix crashes, the microphone
+  stays muted until you start Zonix again or unmute it in Windows.
+- In a game that runs as administrator, Zonix may not see the key.
+
+### Noise reduction
+
+Zonix can remove steady background noise, such as fans, and silence you while you don't speak. Windows doesn't let
+Zonix change what other apps hear from your real microphone, so this needs a virtual one:
+
+1. Install [VB-CABLE](https://vb-audio.com/Cable/). It is free, comes from VB-Audio and isn't part of Zonix. Restart your PC.
+2. If Windows made it your default device, choose your own speakers and microphone again in the Windows sound settings.
+3. In MicZone, turn on **Send my voice to a virtual microphone**, and choose what to clean.
+4. In Discord or your game, choose **CABLE Output** as the microphone. If your voice sounds strange, turn off the noise
+   suppression of that app.
+
+Other apps hear nothing from **CABLE Output** while Zonix is closed. Your voice arrives a little later than normal. If
+Zonix says noise suppression can't start, install Microsoft's Visual C++ Redistributable (x64).
 ## SoundDeck
 
 Choose **SoundDeck** at the top for a board of sound buttons.
@@ -96,8 +122,8 @@ microphone because it hides the names of speakers without it. The extension neve
 - **Windows system sounds** can't be moved.
 - **Most Chrome tabs need one click** before they can move. This is a Chrome rule, and it lasts until you close the tab.
   Tabs without that click have no moving level bar.
-- **Shortcuts** need two of Ctrl, Alt and Shift, except for sounds. A game that runs as administrator, or that takes over the keyboard,
-  may block them.
+- **Shortcuts** need two of Ctrl, Alt and Shift, except for sounds. A game that runs as administrator, or that takes over
+  the keyboard, may block them.
 - **Two devices with exactly the same name** can't be told apart in Chrome. Rename one in Windows sound settings.
 
 Zonix never puts code into other programs. It only uses Windows audio functions from outside.
