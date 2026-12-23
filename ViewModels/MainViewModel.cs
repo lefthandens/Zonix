@@ -52,6 +52,7 @@ public sealed partial class MainViewModel : ObservableObject
         MicZone = new MicZoneViewModel(microphones, talk, voice, hotkeys, settings, dispatcher);
         _profiles.Changed += MicZone.UpdateProfile;
         SoundDeck = new SoundDeckViewModel(sounds, player, new FilePicker(), hotkeys, settings, dispatcher);
+        _profiles.Changed += SoundDeck.UpdateProfile;
         MicZone.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MicZoneViewModel.VoiceChat))

@@ -45,6 +45,7 @@ public sealed partial class SoundDeckViewModel : ObservableObject
     private readonly IFilePicker _picker;
     private readonly IHotkeyService _hotkeys;
     private readonly SettingsStore _settings;
+    private Profile _shownProfile;
     private VoiceChat _voiceChat = new(null, false, false);
     private List<(Sound Sound, string Name, Hotkey Hotkey)> _appliedHotkeys = [];
     private IReadOnlySet<string> _playing = new HashSet<string>();
@@ -58,6 +59,7 @@ public sealed partial class SoundDeckViewModel : ObservableObject
         _picker = picker;
         _hotkeys = hotkeys;
         _settings = settings;
+        _shownProfile = settings.Current.Active;
         _hotkeys.Registered += ShowTaken;
         _library.Changed += Refresh;
         _player.PlayingChanged += playing => dispatcher.InvokeAsync(() => ShowPlaying(playing));
@@ -172,6 +174,31 @@ public sealed partial class SoundDeckViewModel : ObservableObject
 
         tile.HotkeyProblem = null;
         _library.SetHotkey(tile.Sound, hotkey);
+    }
+
+    /// <summary>Call when profiles change. A profile you switch to shows the collection you used there.</summary>
+    public void UpdateProfile()
+    {
+        if (_settings.Current.Active == _shownProfile)
+            return;
+
+        _shownProfile = _settings.Current.Active;
+        var wanted = _shownProfile.SoundCollection;
+        if (wanted == "")
+            _library.Active = null;
+        else if (_library.Collections.FirstOrDefault(collection => collection.Id == wanted) is { } collection)
+            _library.Active = collection;
+        RememberCollection();
+    }
+
+    private void RememberCollection()
+    {
+        var shown = _library.Active?.Id ?? "";
+        if (_settings.Current.Active != _shownProfile || _shownProfile.SoundCollection == shown)
+            return;
+
+        _shownProfile.SoundCollection = shown;
+        _settings.Save();
     }
 
     /// <summary>False without a virtual device. Nothing can reach voice chat then.</summary>
@@ -360,6 +387,7 @@ public sealed partial class SoundDeckViewModel : ObservableObject
     private void Refresh()
     {
         ApplyHotkeys();
+        RememberCollection();
         SoundCollection?[] wanted = [null, .. _library.Collections];
         if (!Collections.Select(button => button.Collection).SequenceEqual(wanted))
         {

@@ -405,6 +405,30 @@ public sealed class SoundDeckTests : IDisposable
     }
 
     [Fact]
+    public void Each_profile_shows_its_own_collection()
+    {
+        _deck.NewCollectionCommand.Execute(null);
+        var second = _library.Active!;
+
+        _settings.Current.ActiveProfile = "Work";
+        _deck.UpdateProfile();
+        Assert.Same(second, _library.Active); // Work never chose one, so nothing changes.
+        _deck.Collections[0].IsActive = true;
+
+        _settings.Current.ActiveProfile = "Everyday";
+        _deck.UpdateProfile();
+        Assert.Same(second, _library.Active);
+        _settings.Current.ActiveProfile = "Work";
+        _deck.UpdateProfile();
+        Assert.Null(_library.Active);
+
+        _library.Delete(second);
+        _settings.Current.ActiveProfile = "Everyday"; // Its collection is gone.
+        _deck.UpdateProfile();
+        Assert.Null(_library.Active);
+    }
+
+    [Fact]
     public void Sounds_go_to_voice_chat_only_when_you_turn_it_on()
     {
         _deck.IsSending = true;

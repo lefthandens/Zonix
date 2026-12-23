@@ -11,6 +11,9 @@ public sealed class Profile
     /// <summary>What to do with each app, by app key.</summary>
     public Dictionary<string, AppRule> Rules { get; set; } = [];
 
+    /// <summary>The ID of the SoundDeck collection this profile shows, or empty for all sounds. Null when it never showed one.</summary>
+    public string? SoundCollection { get; set; }
+
     /// <summary>Missing only in files from older versions, until they are repaired.</summary>
     public MicSettings Mic { get; set; } = null!;
 }

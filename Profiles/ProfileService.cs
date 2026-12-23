@@ -227,7 +227,7 @@ public sealed class ProfileService(IAudioMixerService mixer, IBrowserTabs browse
         for (var number = 2; !IsNameFree(name, null); number++)
             name = $"New profile {number}";
 
-        var profile = new Profile { Name = name, Rules = new(Active.Rules), Mic = Active.Mic };
+        var profile = new Profile { Name = name, Rules = new(Active.Rules), Mic = Active.Mic, SoundCollection = Active.SoundCollection };
         settings.Current.Profiles.Add(profile);
         settings.Current.ActiveProfile = name;
         SaveAndNotify();

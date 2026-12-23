@@ -166,7 +166,7 @@ public sealed partial class MicZoneViewModel
     {
         // VB-CABLE has a second input for 16 channels. The normal one goes first.
         var found = outputs.Where(output => VirtualDevice.IsVirtual(output.Name))
-            .OrderBy(output => output.Name.Contains("16 Ch", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(output => output.Name.Replace(" ", "").Contains("16ch", StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (hasEcho == _hasEcho && found.SequenceEqual(VirtualOutputs))
             return;

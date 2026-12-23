@@ -5,7 +5,8 @@ or Chrome tab plays in. For example: games on your headset, Spotify on your spea
 
 ## Start
 
-You need Windows 10 or 11 (64-bit). Nothing else has to be installed.
+You need Windows 10 or 11 (64-bit). Nothing else has to be installed, except VB-CABLE if you want
+[noise reduction or sounds in voice chat](#virtual-microphone).
 
 1. Put the `publish` folder where you want to keep it, for example `Documents\Zonix`. Keep `Zonix.exe` and
    `chrome-extension` together.
@@ -41,6 +42,7 @@ Choose **MicZone** at the top to pick a microphone, set its volume, mute it, and
   you send your voice to a virtual microphone. Windows then shows its microphone icon. Sound is never recorded, saved or
   sent over the internet.
 - **Profiles** remember the microphone, its volume, push-to-talk and noise reduction. They don't remember mute.
+  In SoundDeck, each profile remembers which collection you use. The virtual microphone is on or off for all profiles.
 - **Bluetooth headsets** may play sound in lower quality while their microphone is on, so Zonix asks before it measures.
   Sending your voice to a virtual microphone also keeps the headset's microphone on.
 
@@ -68,7 +70,10 @@ virtual one:
 4. In Discord or your game, choose **CABLE Output** as the microphone. If your voice sounds strange, turn off the noise
    suppression of that app.
 
-Other apps hear nothing from **CABLE Output** while Zonix is closed. Your voice arrives a little later than normal. If
+Noise removal works best on low, steady noise, such as a fan or a PC. It removes little hiss, and it keeps voices, so
+others still hear people or a TV in your room.
+
+Other apps hear nothing from **CABLE Output** while Zonix is closed. Your voice arrives about 0.15 seconds late. If
 Zonix says noise suppression can't start, install Microsoft's Visual C++ Redistributable (x64).
 
 ## SoundDeck
