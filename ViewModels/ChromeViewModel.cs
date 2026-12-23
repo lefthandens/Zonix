@@ -1,12 +1,11 @@
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
 using Zonix.Browser;
+using Zonix.Services;
 
 namespace Zonix.ViewModels;
 
@@ -17,6 +16,7 @@ public sealed partial class ChromeViewModel : ObservableObject
     private const string CopyLabel = "Copy";
 
     private readonly BrowserLink _link;
+    private readonly ChromeBrowser _chrome = new();
 
     public ChromeViewModel(BrowserLink link, Dispatcher dispatcher)
     {
@@ -56,13 +56,21 @@ public sealed partial class ChromeViewModel : ObservableObject
         OpenRequested?.Invoke();
     }
 
-    /// <summary>Chrome doesn't let other programs open its extensions page. So copy the address and open an empty tab.</summary>
+    /// <summary>The address is also copied, so you can paste it yourself if the tab stays empty.</summary>
     [RelayCommand]
-    private void OpenChrome()
+    private async Task OpenChromeAsync()
     {
         ResetTexts();
-        if (Copy("chrome://extensions"))
-            StartChrome("chrome://newtab");
+        var isCopied = Copy(ChromeBrowser.ExtensionsPage);
+        if ((Problem = _chrome.Open("chrome://newtab/")) is not null)
+            return;
+
+        if (!await ChromeBrowser.GoToExtensionsPageAsync())
+        {
+            Problem = isCopied
+                ? "In Chrome, open a new tab, press Ctrl+V and then Enter."
+                : $"In Chrome, open a new tab and type {ChromeBrowser.ExtensionsPage}";
+        }
     }
 
     [RelayCommand]
@@ -75,7 +83,7 @@ public sealed partial class ChromeViewModel : ObservableObject
 
     /// <summary>The code is behind the #, which Chrome never sends to any website.</summary>
     [RelayCommand]
-    private void Connect() => StartChrome($"chrome-extension://{BrowserLink.ExtensionId}/setup.html#code={PairingCode}");
+    private void Connect() => Problem = _chrome.Open($"chrome-extension://{BrowserLink.ExtensionId}/setup.html#code={PairingCode}");
 
     [RelayCommand]
     private void CopyCode()
@@ -91,28 +99,6 @@ public sealed partial class ChromeViewModel : ObservableObject
         _link.ReplacePairingCode();
         ResetTexts();
         Refresh();
-    }
-
-    private void StartChrome(string address)
-    {
-        const string key = @"Software\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe";
-        var program = (Registry.CurrentUser.OpenSubKey(key) ?? Registry.LocalMachine.OpenSubKey(key))?.GetValue(null) as string;
-        if (program is null || !File.Exists(program))
-        {
-            Problem = "Google Chrome was not found on this PC. Install it first, then try again.";
-            return;
-        }
-
-        try
-        {
-            Process.Start(new ProcessStartInfo(program, address))?.Dispose();
-            Problem = null;
-        }
-        catch (Exception ex)
-        {
-            Trace.TraceError($"Could not open Chrome: {ex}");
-            Problem = "Chrome did not open. Open it yourself, then try again.";
-        }
     }
 
     private bool Copy(string text)

@@ -37,7 +37,7 @@
             <StackPanel>
                 <TextBlock Style="{StaticResource StepTitle}" Text="1. Open the extensions page" />
                 <TextBlock Style="{StaticResource StepText}"
-                           Text="Click the button. In the new Chrome tab, press Ctrl+V and then Enter. Then turn on Developer mode, at the top right." />
+                           Text="Click the button and wait a moment. In the new Chrome tab, turn on Developer mode, at the top right." />
                 <Button Content="Open Chrome" HorizontalAlignment="Left" Command="{Binding OpenChromeCommand}" />
             </StackPanel>
         </Border>
