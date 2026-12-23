@@ -34,7 +34,7 @@ Chrome tabs only work while Zonix is running.
 
 In Zonix, choose **Chrome tabs**. A small window with three steps stays on top while you work in Chrome:
 
-1. **Open Chrome** opens the extensions page. Turn on **Developer mode** there.
+1. **Open Chrome** opens the extensions page (`chrome://extensions`). Turn on **Developer mode** there.
 2. **Copy the folder**. In Chrome, click **Load unpacked**, press Ctrl+V and click **Select Folder**.
 3. **Connect Chrome**. A page opens and connects by itself. Click its two **Allow** buttons.
 

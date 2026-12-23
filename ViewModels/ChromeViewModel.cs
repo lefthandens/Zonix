@@ -29,6 +29,8 @@ public sealed partial class ChromeViewModel : ObservableObject
 
     public string ExtensionFolder { get; } = Path.Combine(AppContext.BaseDirectory, "chrome-extension");
 
+    public string ExtensionsPage => ChromeBrowser.ExtensionsPage;
+
     public string PairingCode => _link.PairingCode;
 
     public bool IsConnected => _link.IsConnected;
@@ -40,6 +42,9 @@ public sealed partial class ChromeViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string? Problem { get; private set; }
+
+    [ObservableProperty]
+    public partial string CopyAddressText { get; private set; } = CopyLabel;
 
     [ObservableProperty]
     public partial string CopyFolderText { get; private set; } = CopyFolderLabel;
@@ -71,6 +76,14 @@ public sealed partial class ChromeViewModel : ObservableObject
                 ? "In Chrome, open a new tab, press Ctrl+V and then Enter."
                 : $"In Chrome, open a new tab and type {ChromeBrowser.ExtensionsPage}";
         }
+    }
+
+    [RelayCommand]
+    private void CopyAddress()
+    {
+        ResetTexts();
+        if (Copy(ExtensionsPage))
+            CopyAddressText = "Copied";
     }
 
     [RelayCommand]
@@ -119,6 +132,7 @@ public sealed partial class ChromeViewModel : ObservableObject
     /// <summary>Only the newest thing is still on the clipboard.</summary>
     private void ResetTexts()
     {
+        CopyAddressText = CopyLabel;
         CopyFolderText = CopyFolderLabel;
         CopyCodeText = CopyLabel;
     }

@@ -11,6 +11,7 @@ public partial class ChromeWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        MaxHeight = SystemParameters.WorkArea.Height; // On a small screen, the steps scroll.
     }
 
     protected override void OnContentRendered(EventArgs e)

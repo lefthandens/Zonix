@@ -29,6 +29,7 @@
         </Style>
     </Window.Resources>
 
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel Margin="16,12,16,16">
         <TextBlock Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Text="{Binding Problem}" Style="{StaticResource Problem}" />
@@ -39,6 +40,14 @@
                 <TextBlock Style="{StaticResource StepText}"
                            Text="Click the button and wait a moment. In the new Chrome tab, turn on Developer mode, at the top right." />
                 <Button Content="Open Chrome" HorizontalAlignment="Left" Command="{Binding OpenChromeCommand}" />
+                <TextBlock Style="{StaticResource StepText}" Margin="0,12,0,6"
+                           Text="Or open it yourself: paste this in Chrome's address bar and press Enter." />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{Binding CopyAddressText}" Margin="8,0,0,0" MinWidth="84"
+                            Command="{Binding CopyAddressCommand}" AutomationProperties.Name="Copy the address" />
+                    <TextBox Text="{Binding ExtensionsPage, Mode=OneTime}" IsReadOnly="True"
+                             VerticalContentAlignment="Center" AutomationProperties.Name="Address of the extensions page" />
+                </DockPanel>
             </StackPanel>
         </Border>
 
@@ -74,4 +83,5 @@
             </StackPanel>
         </Expander>
     </StackPanel>
+    </ScrollViewer>
 </Window>
