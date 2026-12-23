@@ -11,6 +11,12 @@ using Zonix.Services;
 
 namespace Zonix.ViewModels;
 
+public enum AppPage
+{
+    Mixer,
+    MicZone,
+}
+
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly IAudioMixerService _mixer;
@@ -24,9 +30,10 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly BrowserLink _browser;
     private MixerSnapshot _snapshot = new([], null);
     private IReadOnlyList<TabSnapshot> _tabs = [];
+    private bool _isWindowVisible = true;
 
     public MainViewModel(
-        IAudioMixerService mixer, BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings,
+        IAudioMixerService mixer, IMicrophoneService microphones, BrowserLink browser, AppIconService icons, ThemeService themes, SettingsStore settings,
         HotkeyService hotkeys, StartupService startup, Dispatcher dispatcher)
     {
         _mixer = mixer;
@@ -38,6 +45,7 @@ public sealed partial class MainViewModel : ObservableObject
         _profiles.Changed += RefreshCards;
         Profiles = new ProfilesViewModel(_profiles);
         Chrome = new ChromeViewModel(browser, dispatcher);
+        MicZone = new MicZoneViewModel(microphones, settings, dispatcher);
         Options = new OptionsViewModel(settings, _profiles, hotkeys, startup, ToggleMute);
         _browser.TabsChanged += tabs => dispatcher.InvokeAsync(() =>
         {
@@ -57,7 +65,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Interval = TimeSpan.FromMilliseconds(33),
         };
-        _meterTimer.Tick += (_, _) => UpdateMeters();
+        _meterTimer.Tick += (_, _) =>
+        {
+            if (Page == AppPage.MicZone)
+                MicZone.Tick();
+            else
+                UpdateMeters();
+        };
         _meterTimer.Start();
     }
 
@@ -66,6 +80,15 @@ public sealed partial class MainViewModel : ObservableObject
     public ProfilesViewModel Profiles { get; }
 
     public ChromeViewModel Chrome { get; }
+
+    public MicZoneViewModel MicZone { get; }
+
+    /// <summary>The page you see.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMicZoneOpen))]
+    public partial AppPage Page { get; set; }
+
+    public bool IsMicZoneOpen => Page == AppPage.MicZone;
 
     public OptionsViewModel Options { get; }
 
@@ -117,8 +140,18 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Stops the level meters while you can't see the window.</summary>
     public void SetWindowVisible(bool isVisible)
     {
-        _mixer.MetersEnabled = isVisible;
+        _isWindowVisible = isVisible;
         _meterTimer.IsEnabled = isVisible;
+        UpdatePages();
+    }
+
+    partial void OnPageChanged(AppPage value) => UpdatePages();
+
+    /// <summary>Only the page you see measures sound.</summary>
+    private void UpdatePages()
+    {
+        _mixer.MetersEnabled = _isWindowVisible && Page == AppPage.Mixer;
+        MicZone.SetVisible(_isWindowVisible && Page == AppPage.MicZone);
     }
 
     private void Apply(MixerSnapshot snapshot)

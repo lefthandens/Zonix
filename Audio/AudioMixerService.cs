@@ -19,6 +19,7 @@ public sealed class AudioMixerService : IAudioMixerService
     /// <summary>Moving takes a moment. Only after this long do we say an app is ignoring its device.</summary>
     private static readonly TimeSpan MoveGracePeriod = TimeSpan.FromSeconds(4);
 
+    private readonly IAudioDeviceService _finder;
     private readonly IAppRoutingService _routing;
     private readonly Thread _thread;
     private readonly AutoResetEvent _wake = new(false);
@@ -30,8 +31,7 @@ public sealed class AudioMixerService : IAudioMixerService
     private readonly Dictionary<string, Device> _devices = [];
     private readonly Dictionary<string, CarriedVolume> _carriedVolumes = [];
 
-    private MMDeviceEnumerator? _enumerator;
-    private DeviceEvents? _notifications; // Kept here so it stays alive while Windows calls it.
+    private bool _isReady;
     private string? _defaultDeviceId;
     private MixerSnapshot? _lastSnapshot;
     private volatile IReadOnlyDictionary<AppOnDevice, float> _levels = new Dictionary<AppOnDevice, float>();
@@ -39,8 +39,10 @@ public sealed class AudioMixerService : IAudioMixerService
     private volatile bool _refreshRequested = true;
     private volatile bool _stopping;
 
-    public AudioMixerService(IAppRoutingService routing)
+    public AudioMixerService(IAudioDeviceService finder, IAppRoutingService routing)
     {
+        _finder = finder;
+        _finder.Changed += RequestRefresh;
         _routing = routing;
         _thread = new Thread(Run) { IsBackground = true, Name = "Zonix audio" };
         _thread.SetApartmentState(ApartmentState.MTA);
@@ -91,6 +93,7 @@ public sealed class AudioMixerService : IAudioMixerService
             return;
 
         _stopping = true;
+        _finder.Changed -= RequestRefresh;
         _wake.Set();
         if (_thread.IsAlive)
             _thread.Join(TimeSpan.FromSeconds(2));
@@ -115,8 +118,8 @@ public sealed class AudioMixerService : IAudioMixerService
                     changed = true;
                 }
 
-                // No enumerator means the last attempt failed. Keep showing that message until a refresh works.
-                if (_enumerator is not null && (changed || sinceState.Elapsed >= StateInterval))
+                // Not ready means the last attempt failed. Keep showing that message until a refresh works.
+                if (_isReady && (changed || sinceState.Elapsed >= StateInterval))
                 {
                     sinceState.Restart();
                     Publish(BuildSnapshot());
@@ -130,6 +133,7 @@ public sealed class AudioMixerService : IAudioMixerService
                 // For example, the Windows Audio service was restarted. Start clean on the next refresh.
                 Trace.TraceError($"Audio engine: {ex}");
                 CloseEverything();
+                _finder.Reset();
                 Publish(new MixerSnapshot([], "Zonix can't read Windows audio right now. Trying again every few seconds."));
             }
 
@@ -143,41 +147,25 @@ public sealed class AudioMixerService : IAudioMixerService
 
     private void RefreshDevices()
     {
-        if (_enumerator is null)
-        {
-            _enumerator = new MMDeviceEnumerator();
-            _notifications = new DeviceEvents(RequestRefresh);
-            _enumerator.RegisterEndpointNotificationCallback(_notifications);
-        }
-
-        string? defaultId = null;
-        if (_enumerator.HasDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia))
-        {
-            using var defaultDevice = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            defaultId = defaultDevice.ID;
-        }
-
-        _defaultDeviceId = defaultId;
+        var endpoints = _finder.Find(DataFlow.Render);
+        _defaultDeviceId = endpoints.FirstOrDefault(endpoint => endpoint.IsDefault)?.Id;
 
         var found = new HashSet<string>();
-        var endpoints = _enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
-        for (var i = 0; i < endpoints.Count; i++)
+        foreach (var endpoint in endpoints)
         {
-            var endpoint = endpoints[i];
             var keep = false;
             try
             {
-                var id = endpoint.ID;
-                if (!_devices.TryGetValue(id, out var device))
+                if (!_devices.TryGetValue(endpoint.Id, out var device))
                 {
-                    device = new Device(endpoint, RequestRefresh);
-                    _devices.Add(id, device);
+                    device = new Device(endpoint.Device, RequestRefresh);
+                    _devices.Add(endpoint.Id, device);
                     keep = true;
                 }
 
-                device.IsDefault = id == defaultId;
+                device.IsDefault = endpoint.IsDefault;
                 device.RefreshSessions();
-                found.Add(id);
+                found.Add(endpoint.Id);
             }
             catch (Exception ex)
             {
@@ -187,7 +175,7 @@ public sealed class AudioMixerService : IAudioMixerService
             finally
             {
                 if (!keep)
-                    endpoint.Dispose();
+                    TryDispose(endpoint.Device);
             }
         }
 
@@ -199,6 +187,7 @@ public sealed class AudioMixerService : IAudioMixerService
 
         ReadRoutes();
         ApplyCarriedVolumes();
+        _isReady = true;
     }
 
     /// <summary>Called on Windows' own threads, so it only sets a flag and returns.</summary>
@@ -463,20 +452,7 @@ public sealed class AudioMixerService : IAudioMixerService
             device.Dispose();
         _devices.Clear();
         _levels = new Dictionary<AppOnDevice, float>();
-
-        try
-        {
-            if (_notifications is not null)
-                _enumerator?.UnregisterEndpointNotificationCallback(_notifications);
-        }
-        catch (Exception ex)
-        {
-            Trace.TraceWarning($"Audio cleanup: {ex.Message}");
-        }
-
-        TryDispose(_enumerator);
-        _notifications = null;
-        _enumerator = null;
+        _isReady = false;
     }
 
     /// <summary>Closing an object whose device is already gone can fail. There is nothing left to clean up then.</summary>
@@ -492,16 +468,6 @@ public sealed class AudioMixerService : IAudioMixerService
         }
     }
 
-    /// <summary>Windows calls this when devices come, go, or stop being the default.</summary>
-    private sealed class DeviceEvents(Action changed) : IMMNotificationClient
-    {
-        public void OnDeviceStateChanged(string deviceId, DeviceState newState) => changed();
-        public void OnDeviceAdded(string deviceId) => changed();
-        public void OnDeviceRemoved(string deviceId) => changed();
-        public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId) => changed();
-        public void OnPropertyValueChanged(string deviceId, PropertyKey key) { }
-    }
-
     // ---- One device ----
 
     private sealed class Device : IDisposable
@@ -514,13 +480,7 @@ public sealed class AudioMixerService : IAudioMixerService
         {
             _device = device;
             Id = device.ID;
-            HardwareName = device.DeviceFriendlyName;
-
-            // Windows calls it "Speakers (Realtek(R) Audio)". Show the two parts separately.
-            var fullName = device.FriendlyName;
-            var suffix = $" ({HardwareName})";
-            Name = fullName.EndsWith(suffix, StringComparison.Ordinal) ? fullName[..^suffix.Length] : fullName;
-
+            (Name, HardwareName) = DeviceInfo.GetNames(device);
             _manager = device.AudioSessionManager;
             _manager.OnSessionCreated += (_, _) => sessionsChanged();
         }

@@ -15,7 +15,9 @@ public partial class App : Application
 {
     private readonly LogFile _log = new(AppFolders.Logs);
     private SingleInstance? _instance;
+    private AudioDeviceService? _devices;
     private AudioMixerService? _mixer;
+    private MicrophoneService? _microphones;
     private ThemeService? _themes;
     private SettingsStore? _settings;
     private BrowserLink? _browser;
@@ -43,12 +45,14 @@ public partial class App : Application
 
         _settings = new SettingsStore();
         _themes = new ThemeService(_settings, this);
-        _mixer = new AudioMixerService(new AppRoutingService());
+        _devices = new AudioDeviceService();
+        _mixer = new AudioMixerService(_devices, new AppRoutingService());
+        _microphones = new MicrophoneService(_devices);
         _browser = new BrowserLink(_settings);
         _hotkeys = new HotkeyService();
 
         var main = new MainViewModel(
-            _mixer, _browser, new AppIconService(), _themes, _settings, _hotkeys, new StartupService(Environment.ProcessPath), Dispatcher);
+            _mixer, _microphones, _browser, new AppIconService(), _themes, _settings, _hotkeys, new StartupService(Environment.ProcessPath), Dispatcher);
         var window = new MainWindow(main);
         MainWindow = window;
         _themes.Attach(window);
@@ -62,6 +66,7 @@ public partial class App : Application
             window.Show();
 
         _mixer.Start();
+        _microphones.Start();
         _browser.Start();
     }
 
@@ -72,6 +77,8 @@ public partial class App : Application
         _browser?.Dispose();
         _themes?.Dispose();
         _mixer?.Dispose();
+        _microphones?.Dispose();
+        _devices?.Dispose(); // After the two that use it.
         _settings?.Dispose(); // Writes the last change.
         _instance?.Dispose();
         base.OnExit(e);

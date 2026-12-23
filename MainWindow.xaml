@@ -30,18 +30,32 @@
                 </StackPanel>
             </Border>
             <Image Source="{StaticResource Logo}" Width="32" Height="32" Margin="0,0,12,0" />
-            <TextBlock Text="Every sound in its zone" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" AutomationProperties.Name="Pages"
+                        KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Once">
+                <RadioButton Content="Mixer" Style="{StaticResource PageTab}"
+                             IsChecked="{Binding Page, Converter={StaticResource EqualsConverter}, ConverterParameter={x:Static vm:AppPage.Mixer}}" />
+                <RadioButton Content="MicZone" Style="{StaticResource PageTab}"
+                             IsChecked="{Binding Page, Converter={StaticResource EqualsConverter}, ConverterParameter={x:Static vm:AppPage.MicZone}}" />
+            </StackPanel>
+            <TextBlock Text="Every sound in its zone" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource SecondaryTextBrush}" />
         </DockPanel>
 
         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-            <views:ProfileBar Margin="0,0,8,0" DataContext="{Binding Profiles}" />
-            <Button Content="Chrome tabs" Margin="0,0,8,8" Command="{Binding Chrome.OpenCommand}" />
+            <ContentControl Style="{StaticResource MixerOnly}" Focusable="False">
+                <views:ProfileBar Margin="0,0,8,0" DataContext="{Binding Profiles}" />
+            </ContentControl>
+            <ContentControl Style="{StaticResource MixerOnly}" Focusable="False">
+                <Button Content="Chrome tabs" Margin="0,0,8,8" Command="{Binding Chrome.OpenCommand}" />
+            </ContentControl>
             <views:OptionsButton Margin="0,0,8,8" DataContext="{Binding Options}" />
             <Button Content="{Binding MuteText}" Margin="0,0,0,8" MinWidth="92" Command="{Binding ToggleMuteCommand}">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding Page}" Value="MicZone">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsAllMuted}" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
                             </DataTrigger>
@@ -72,25 +86,29 @@
         </Border>
 
         <Grid>
-            <ScrollViewer x:Name="ZoneScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                          Focusable="False" PreviewDragOver="OnDragNearEdge">
-                <ItemsControl ItemsSource="{Binding Zones}" Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <controls:ZoneColumnsPanel
-                                ViewportWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <views:ZoneColumn />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16"
-                       Foreground="{DynamicResource SecondaryTextBrush}" />
+            <views:MicZonePage DataContext="{Binding MicZone}"
+                               Visibility="{Binding DataContext.IsMicZoneOpen, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+            <Grid Style="{StaticResource MixerOnly}">
+                <ScrollViewer x:Name="ZoneScroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                              Focusable="False" PreviewDragOver="OnDragNearEdge">
+                    <ItemsControl ItemsSource="{Binding Zones}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <controls:ZoneColumnsPanel
+                                    ViewportWidth="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <views:ZoneColumn />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </Grid>
         </Grid>
     </DockPanel>
 </Window>

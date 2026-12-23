@@ -26,6 +26,9 @@ public sealed class AppSettings
     /// <summary>Which accent color each device has, so a zone keeps its color.</summary>
     public Dictionary<string, int> ZoneColors { get; set; } = [];
 
+    /// <summary>The microphone MicZone controls. Null means the Windows default.</summary>
+    public RuleDevice? Microphone { get; set; }
+
     /// <summary>The Chrome extension must know this code before Zonix listens to it.</summary>
     public string BrowserPairingCode { get; set; } = "";
 
@@ -40,6 +43,8 @@ public sealed class AppSettings
     public AppSettings Repair()
     {
         ZoneColors ??= [];
+        if (string.IsNullOrWhiteSpace(Microphone?.Id) || string.IsNullOrWhiteSpace(Microphone.Name))
+            Microphone = null;
         Profiles = (Profiles ?? [])
             .Where(p => !string.IsNullOrWhiteSpace(p?.Name))
             .DistinctBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)

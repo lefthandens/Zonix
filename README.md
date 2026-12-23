@@ -30,6 +30,17 @@ yourself, choose **More info**, then **Run anyway**. With Smart App Control on, 
 After you close Zonix, apps stay on the device you chose, because Windows remembers that. Profiles, shortcuts and
 Chrome tabs only work while Zonix is running.
 
+## MicZone
+
+Choose **MicZone** at the top to pick a microphone, set its volume, mute it, and see how loud it is.
+
+- **Volume and mute belong to Windows**, so they normally count for every app that uses that microphone, and they stay
+  after you close Zonix. A few apps change the volume themselves.
+- **Your choice of microphone is for Zonix only.** Discord and games keep their own microphone setting.
+- **Privacy.** To measure the level, Zonix opens the microphone while you see the MicZone page, and Windows shows its
+  microphone icon. The sound is measured and dropped right away. It is never recorded, saved or sent.
+- **Bluetooth headsets** may play sound in lower quality while their microphone is on, so Zonix asks first.
+
 ## Chrome tabs
 
 In Zonix, choose **Chrome tabs**. A small window with three steps stays on top while you work in Chrome:
@@ -43,7 +54,7 @@ When a tab needs it, the card says **One click needed**: open that tab and click
 If you move the Zonix folder, load the extension again from the new place.
 
 **Privacy.** The extension only talks to Zonix on your own PC (`127.0.0.1`), with a pairing code. Chrome asks for the
-microphone because it hides the names of speakers without it. Zonix never listens to, records or saves sound.
+microphone because it hides the names of speakers without it. The extension never listens to it.
 
 | Chrome permission | Why |
 | --- | --- |
